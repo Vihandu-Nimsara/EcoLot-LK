@@ -109,9 +109,10 @@
                 Don't have an account?
                 <button type="button" data-account-chooser-open>Create an account</button>
             </p>
+            <p class="staff-activation-link">New Municipal Officer or Collector? <a href="<?= htmlspecialchars($basePath . '/staff/activate', ENT_QUOTES, 'UTF-8') ?>">Activate staff account</a></p>
         </div>
 
-        <div class="login-leaf-artwork" aria-hidden="true">
+        <div class="login-leaf-artwork aria-hidden="true">
             <img
                 class="login-leaf-image"
                 src="<?= htmlspecialchars($basePath . '/assets/images/registration-leaf.svg', ENT_QUOTES, 'UTF-8') ?>"

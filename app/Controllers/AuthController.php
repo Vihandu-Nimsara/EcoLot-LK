@@ -83,6 +83,16 @@ class AuthController extends Controller
 
         $role = (string) $user['role'];
 
+        // Never allow staff accounts requiring first-login setup onto a dashboard.
+        // Legacy staff creation may set this flag without an activation flow;
+        // verified admin recovery is required for those accounts.
+        if (in_array($role, ['MUNICIPAL_OFFICER', 'COLLECTOR'], true)
+            && (int) ($user['must_change_password'] ?? 0) === 1) {
+            http_response_code(403);
+            $this->renderLogin('Staff account setup is required. Use your one-time activation instructions or contact the administrator.', $rawMobile);
+            return;
+        }
+
         if ($role === 'RECYCLER') {
             $recycler = (new AuthorizedRecycler())->findByUserId((int) $user['user_id']);
             $verificationStatus = $recycler['verification_status'] ?? 'PENDING';

@@ -12,8 +12,131 @@ class AdminController extends Controller
     public function Users(): void
     {
         Auth::requireRole('ADMIN');
-        $this->view('admin/users', ['currentPage' => 'users']);
+
+        $users = [];
+        $userLoadError = false;
+
+        try {
+            $users = (new AdminUserDirectory())->listForAdmin();
+        } catch (PDOException $e) {
+            error_log('Admin user listing failed: ' . $e->getMessage());
+            $userLoadError = true;
+        }
+
+        // Only fetch request records for the real Account Requests tab.
+        // The browser-only demo stays isolated at ?view=requests&demo=1.
+        $requestData = null;
+        if (($_GET['view'] ?? null) === 'requests' && ($_GET['demo'] ?? null) !== '1') {
+            $requestData = ['state' => 'error'];
+            try {
+                $filters = [
+                    'q' => is_string($_GET['q'] ?? null) ? $_GET['q'] : '',
+                    'role' => is_string($_GET['role'] ?? null) ? $_GET['role'] : '',
+                    'status' => is_string($_GET['status'] ?? null) ? $_GET['status'] : '',
+                ];
+                $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+                $directory = new AdminStaffRequestDirectory();
+                $requestData = [
+                    'state' => 'ready',
+                    'summary' => $directory->summary(),
+                    'listing' => $directory->search($filters, $page === false ? 1 : $page),
+                ];
+            } catch (PDOException $e) {
+                $driverCode = (int) ($e->errorInfo[1] ?? 0);
+                $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+                $requestData = ['state' => $driverCode === 1146 || $sqlState === '42S02'
+                    ? 'not_migrated' : 'error'];
+                if ($requestData['state'] === 'error') {
+                    error_log('Admin staff request directory failed: ' . $e->getMessage());
+                }
+            }
+        }
+
+        $this->view('admin/users', [
+            'currentPage' => 'users',
+            'users' => $users,
+            'userLoadError' => $userLoadError,
+            'requestData' => $requestData,
+        ]);
     }
+
+    /** Admin-only POST: record an official staff-request verification decision. */
+    public function reviewStaffRequest(string $id): void
+    {
+        Auth::requireRole('ADMIN');
+
+        $requestId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $adminId = filter_var(Auth::id(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($requestId === false) {
+            http_response_code(404);
+            echo '404 Staff request not found.';
+            return;
+        }
+        if ($adminId === false) {
+            http_response_code(403);
+            echo '403 Forbidden';
+            return;
+        }
+        if (!$this->hasValidCsrfToken()) {
+            http_response_code(403);
+            echo '403 Invalid or expired form. Reload the page and try again.';
+            return;
+        }
+
+        $decision = $_POST['decision'] ?? null;
+        $note = $_POST['review_note'] ?? null;
+        $verified = ($_POST['verified'] ?? null) === '1';
+        try {
+            if (!is_string($decision) || !is_string($note)) {
+                throw new InvalidArgumentException('Invalid review form.');
+            }
+            (new AdminStaffRequestReviewService())->review(
+                $requestId, $adminId, $decision, $note, $verified
+            );
+            Session::flash('staff_request_review_notice', [
+                'type' => 'success',
+                'message' => $decision === 'APPROVE'
+                    ? 'Request approved. No staff account or SMS has been created.'
+                    : 'Request rejected. The review decision was recorded.',
+            ]);
+        } catch (InvalidArgumentException | DomainException $error) {
+            Session::flash('staff_request_review_notice', [
+                'type' => 'error', 'message' => $error->getMessage(),
+            ]);
+        } catch (Throwable $error) {
+            error_log('Staff request review failed: ' . $error::class);
+            Session::flash('staff_request_review_notice', [
+                'type' => 'error', 'message' => 'Review could not be saved. Please try again.',
+            ]);
+        }
+        $this->redirect('admin/users?view=requests', 303);
+    }
+
+/** CEA Admin only: read-only staff provisioning readiness report. */
+public function staffProvisionReadiness(string $id): void
+{
+    Auth::requireRole('ADMIN');
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $requestId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $adminId = filter_var(Auth::id(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($requestId === false || $adminId === false) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Invalid request or administrator.']);
+        return;
+    }
+    try {
+        $result = (new AdminStaffProvisioningReadiness())->check((int) $requestId, (int) $adminId);
+        echo json_encode($result, JSON_THROW_ON_ERROR);
+    } catch (DomainException $error) {
+        http_response_code(404);
+        echo json_encode(['error' => 'Staff request unavailable.']);
+    } catch (Throwable $error) {
+        error_log('Staff provisioning readiness failed: ' . $error::class);
+        http_response_code(503);
+        echo json_encode(['error' => 'Readiness check unavailable. Please try again later.']);
+    }
+}
 
     public function recyclerVerification(): void
     {

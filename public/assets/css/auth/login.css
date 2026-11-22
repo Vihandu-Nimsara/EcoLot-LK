@@ -939,3 +939,7 @@ a {
         text-align: center;
     }
 }
+
+/* Phase 4C: Staff first-login entry point. */
+.staff-activation-link { margin: 16px 0 0; font-size: 13px; text-align: center; color: #47675c; line-height: 1.6; }
+.staff-activation-link a { color: #087b49; font-weight: 700; }

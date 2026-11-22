@@ -5,6 +5,8 @@ return static function (Router $router, array $app): void {
     $router->get('/', 'HomeController@index');
     $router->get('/login', 'AuthController@login');
     $router->post('/login', 'AuthController@submitLogin');
+    $router->get('/staff/activate', 'StaffActivationController@show');
+    $router->post('/staff/activate', 'StaffActivationController@submit');
     $router->post('/logout', 'AuthController@logout');
 
     $router->get('/register', 'RegistrationController@index');
@@ -101,6 +103,8 @@ return static function (Router $router, array $app): void {
 
     $router->group('/admin', static function (Router $router): void {
         $router->get('/users', 'AdminController@Users');
+        $router->post('/staff-requests/{id}/review', 'AdminController@reviewStaffRequest');
+        $router->get('/staff-requests/{id}/provision-readiness', 'AdminController@staffProvisionReadiness');
         $router->get('/recycler-verification', 'AdminController@recyclerVerification');
         $router->get('/recycler-verification/{id}', 'AdminController@recyclerDetails');
         $router->post('/recycler-verification/{id}/review', 'AdminController@reviewRecycler');

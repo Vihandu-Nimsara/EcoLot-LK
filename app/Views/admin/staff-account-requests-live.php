@@ -1,0 +1,182 @@
+<?php
+/* Admin-only, real database-backed, read-only staff request list. */
+$data = is_array($requestData ?? null) ? $requestData : [];
+$state = (string) ($data['state'] ?? 'error');
+$summary = is_array($data['summary'] ?? null) ? $data['summary'] : [];
+$listing = is_array($data['listing'] ?? null) ? $data['listing'] : [];
+$filters = is_array($listing['filters'] ?? null)
+    ? $listing['filters'] : ['q' => '', 'role' => '', 'status' => ''];
+$rows = is_array($listing['rows'] ?? null) ? $listing['rows'] : [];
+$page = max(1, (int) ($listing['page'] ?? 1));
+$pages = max(1, (int) ($listing['pages'] ?? 1));
+$previewUrl = $userUrl . '?view=requests&demo=1';
+$makePageUrl = static function (int $targetPage) use ($userUrl, $filters): string {
+    return $userUrl . '?' . http_build_query([
+        'view' => 'requests',
+        'q' => $filters['q'] ?? '',
+        'role' => $filters['role'] ?? '',
+        'status' => $filters['status'] ?? '',
+        'page' => $targetPage,
+    ]);
+};
+?>
+<section class="staff-requests-live" data-staff-requests-live aria-label="Imported staff account requests">
+    <div class="srl-intro">
+        <div>
+            <h2>Imported Account Requests</h2>
+            <p>Imported Google Sheets requests. Admin reviews are recorded; account creation and SMS are separate future steps.</p>
+        </div>
+        <a class="sar-secondary srl-preview-link" href="<?= $h($previewUrl) ?>">Open Interactive Demo</a>
+    </div>
+    <?php $reviewNotice = Session::pullFlash('staff_request_review_notice'); ?>
+    <?php if (is_array($reviewNotice) && isset($reviewNotice['message'])): ?>
+        <div class="srl-review-notice <?= ($reviewNotice['type'] ?? '') === 'error' ? 'is-error' : '' ?>" role="status"><?= $h($reviewNotice['message']) ?></div>
+    <?php endif; ?>
+
+    <?php if ($state === 'not_migrated'): ?>
+        <div class="srl-message" role="status">
+            <strong>Account requests database is not initialized.</strong>
+            The migration has only been tested in a disposable database. No production migration or import has been run.
+            The original request simulation remains available using “Open Interactive Demo”.
+        </div>
+    <?php elseif ($state !== 'ready'): ?>
+        <div class="srl-message srl-error" role="alert">
+            <strong>Unable to load imported requests.</strong>
+            Please check the application log. Existing staff accounts are unaffected.
+        </div>
+    <?php else: ?>
+        <div class="sar-summary" aria-label="Real account request counts">
+            <div class="sar-metric"><span>All Requests</span><strong><?= (int) ($summary['total'] ?? 0) ?></strong><small>Imported applications</small></div>
+            <div class="sar-metric"><span>Pending Review</span><strong><?= (int) ($summary['pending'] ?? 0) ?></strong><small>Awaiting verification</small></div>
+            <div class="sar-metric"><span>Approved</span><strong><?= (int) ($summary['approved'] ?? 0) ?></strong><small>Reviewed applications</small></div>
+            <div class="sar-metric"><span>Rejected</span><strong><?= (int) ($summary['rejected'] ?? 0) ?></strong><small>Declined applications</small></div>
+        </div>
+        <section class="sar-panel" aria-labelledby="srl-requests-heading">
+            <div class="sar-panel-header">
+                <div>
+                    <h2 id="srl-requests-heading">Account Requests</h2>
+                    <p>These are database records, not browser demo submissions.</p>
+                </div>
+            </div>
+            <form class="sar-controls srl-filters" method="get" action="<?= $h($userUrl) ?>">
+                <input type="hidden" name="view" value="requests">
+                <label>Search requests
+                    <input name="q" maxlength="120" type="search" value="<?= $h($filters['q'] ?? '') ?>" placeholder="Name, organization, email or reference">
+                </label>
+                <label>Role
+                    <select name="role">
+                        <option value="">All roles</option>
+                        <option value="MUNICIPAL_OFFICER" <?= ($filters['role'] ?? '') === 'MUNICIPAL_OFFICER' ? 'selected' : '' ?>>Municipal Officers</option>
+                        <option value="COLLECTOR" <?= ($filters['role'] ?? '') === 'COLLECTOR' ? 'selected' : '' ?>>Collectors</option>
+                    </select>
+                </label>
+                <label>Status
+                    <select name="status">
+                        <option value="">All statuses</option>
+                        <?php foreach (['PENDING' => 'Pending', 'APPROVED' => 'Approved', 'REJECTED' => 'Rejected'] as $statusValue => $statusLabel): ?>
+                            <option value="<?= $h($statusValue) ?>" <?= ($filters['status'] ?? '') === $statusValue ? 'selected' : '' ?>><?= $h($statusLabel) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+                <button type="submit" class="sar-primary">Filter</button>
+            </form>
+            <?php if ($rows === []): ?>
+                <p class="sar-empty">No imported requests match these filters.</p>
+            <?php else: ?>
+                <div class="sar-table-wrap">
+                    <table class="sar-table">
+                        <thead><tr>
+                            <th scope="col">Applicant</th><th scope="col">Requested role</th>
+                            <th scope="col">Organization</th><th scope="col">Request status</th>
+                            <th scope="col">Access status</th><th scope="col">Actions</th>
+                        </tr></thead>
+                        <tbody>
+                        <?php foreach ($rows as $request): ?>
+                            <?php
+                            $status = (string) $request['request_status'];
+                            $roleLabel = $request['requested_role'] === 'MUNICIPAL_OFFICER' ? 'Municipal Officer' : 'Collector';
+                            $accountStatus = empty($request['created_user_id']) ? 'Not created' : 'Account #' . (int) $request['created_user_id'];
+                            $smsStatus = (string) ($request['sms_delivery_status'] ?? 'NOT_QUEUED');
+                            $reviewUrl = rtrim((string) $basePath, '/') . '/admin/staff-requests/' . (int) $request['request_id'] . '/review';
+                            ?>
+                            <tr>
+                                <td><strong><?= $h($request['full_name']) ?></strong><small>Request #<?= (int) $request['request_id'] ?> · <?= $h($request['email']) ?></small></td>
+                                <td><?= $h($roleLabel) ?></td>
+                                <td><?= $h($request['organization_name']) ?></td>
+                                <td><span class="sar-status sar-<?= $h(strtolower($status)) ?>"><?= $h($status) ?></span></td>
+                                <td><?= $h($accountStatus) ?><small>SMS: <?= $h(str_replace('_', ' ', $smsStatus)) ?></small></td>
+                                <td>
+                                    <button type="button" class="sar-table-btn" data-srl-open="<?= (int) $request['request_id'] ?>" aria-haspopup="dialog">Review Details</button>
+                                    <dialog class="srl-review-dialog" data-srl-dialog="<?= (int) $request['request_id'] ?>" aria-label="Review staff request #<?= (int) $request['request_id'] ?>">
+                                        <div class="srl-review-header">
+                                            <h3>Staff Request #<?= (int) $request['request_id'] ?></h3>
+                                            <button type="button" class="srl-close" data-srl-close>Close</button>
+                                        </div>
+                                        <dl class="sar-details">
+                                            <dt>Submitted</dt><dd><?= $h($request['submitted_at']) ?></dd>
+                                            <dt>Full Name</dt><dd><?= $h($request['full_name']) ?></dd>
+                                            <dt>Mobile</dt><dd><?= $h($request['mobile_number']) ?></dd>
+                                            <dt>Email</dt><dd><?= $h($request['email']) ?></dd>
+                                            <dt>Requested Role</dt><dd><?= $h($roleLabel) ?></dd>
+                                            <dt>Organization</dt><dd><?= $h($request['organization_name']) ?></dd>
+                                            <dt>Employee / Appointment Reference</dt><dd><?= $h($request['employee_reference']) ?></dd>
+                                            <dt>Review status</dt><dd><?= $h($status) ?></dd>
+                                            <dt>Review note</dt><dd><?= $h($request['review_note'] ?: 'Not reviewed') ?></dd>
+                                        </dl>
+                                        <?php if ($status === 'PENDING'): ?>
+                                            <p class="sar-guidance">Google Form details are applicant-provided, not evidence of employment. Contact the issuing institution and independently verify the staff appointment before approving.</p>
+                                            <form class="srl-review-form" method="post" action="<?= $h($reviewUrl) ?>">
+                                                <h4>Approve request</h4>
+                                                <input type="hidden" name="_csrf_token" value="<?= $h(Csrf::token()) ?>">
+                                                <input type="hidden" name="decision" value="APPROVE">
+                                                <label>Official verification note (10–500 characters)
+                                                    <textarea name="review_note" minlength="10" maxlength="500" required placeholder="Verified with [official office/contact], on [date]; appointment reference confirmed"></textarea>
+                                                </label>
+                                                <label class="srl-review-confirm"><input type="checkbox" name="verified" value="1" required> I independently verified this applicant's identity and official appointment with the institution.</label>
+                                                <div class="srl-form-actions"><button type="submit" class="sar-primary">Approve Request</button></div>
+                                            </form>
+                                            <form class="srl-review-form" method="post" action="<?= $h($reviewUrl) ?>">
+                                                <h4>Reject request</h4>
+                                                <input type="hidden" name="_csrf_token" value="<?= $h(Csrf::token()) ?>">
+                                                <input type="hidden" name="decision" value="REJECT">
+                                                <label>Reason for rejection (10–500 characters)
+                                                    <textarea name="review_note" minlength="10" maxlength="500" required placeholder="State why the appointment or identity could not be verified"></textarea>
+                                                </label>
+                                                <div class="srl-form-actions"><button type="submit" class="srl-reject-btn">Reject Request</button></div>
+                                            </form>
+<?php else: ?>
+    <p class="sar-guidance">Decision recorded. Review and account creation are separate steps; no credentials or SMS have been issued.</p>
+    <?php if ($status === 'APPROVED'): ?>
+        <section class="srl-provision-readiness" aria-label="Staff account provisioning status">
+            <h4>Create Staff Account</h4>
+            <?php if ($request['created_user_id'] !== null): ?>
+                <p>Account #<?= (int) $request['created_user_id'] ?> is already linked to this request. Check its activation and delivery status in a future phase.</p>
+            <?php else: ?>
+                <p>Check the request against database prerequisites. This is read-only; actual account creation requires verified activation-code delivery.</p>
+                <button type="button" class="sar-secondary" data-srl-readiness-url="<?= $h(rtrim((string) $basePath, '/') . '/admin/staff-requests/' . (int) $request['request_id'] . '/provision-readiness') ?>">Check provisioning readiness</button>
+                <div class="srl-readiness-result" data-srl-readiness-result aria-live="polite"></div>
+                <button type="button" class="sar-primary srl-provision-disabled" disabled title="Secure SMS delivery and activation must be connected first">Create Staff Account (Unavailable)</button>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
+<?php endif; ?>
+                                    </dialog>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+            <div class="srl-pagination">
+                <span><?= (int) ($listing['filtered_total'] ?? 0) ?> matching request(s), page <?= $page ?> of <?= $pages ?></span>
+                <div>
+                    <?php if ($page > 1): ?><a href="<?= $h($makePageUrl($page - 1)) ?>">Previous</a><?php endif; ?>
+                    <?php if ($page < $pages): ?><a href="<?= $h($makePageUrl($page + 1)) ?>">Next</a><?php endif; ?>
+                </div>
+            </div>
+        </section>
+    <?php endif; ?>
+</section>
+<script defer src="<?= $h(rtrim((string) $basePath, '/') . '/assets/js/admin/staff-account-review.js') ?>"></script>
+<script defer src="<?= $h(rtrim((string) $basePath, '/') . '/assets/js/admin/staff-provisioning-readiness.js') ?>"></script>
