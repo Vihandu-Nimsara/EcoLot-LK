@@ -25,7 +25,7 @@ $escape = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOT
         <p class="activation-alert" role="alert"><?= $escape($error) ?></p>
         <?php endif; ?>
 
-        <p class="activation-guidance">Staff activation is currently a test-only feature. Real activation requires verified delivery of an expiring code.</p>
+        <p class="activation-guidance">Activation is available only for approved staff invitations. Use the one-time code sent to your registered mobile number. If you have not received it, contact your administrator.</p>
 
         <form action="<?= $escape($basePath . '/staff/activate') ?>" method="post" class="activation-form" autocomplete="off">
             <input type="hidden" name="_csrf_token" value="<?= $escape($csrfToken ?? '') ?>">

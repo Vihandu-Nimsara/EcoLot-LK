@@ -2,9 +2,10 @@
 declare(strict_types=1);
 
 /**
- * Phase 4C: first-login activation form. SAFE TEST GATE.
- * A POST is rejected unless explicitly enabled AND connected to a disposable
- * ecolot_test_* database. Never lift this guard before secure SMS delivery is wired.
+ * Phase 4J: guarded staff first-login activation endpoint.
+ * Default OFF. Disposable testing keeps its own path; optional live mode
+ * additionally requires explicit release flags, HTTPS and accepted SMS proof.
+ * DO NOT enable live flags until migrations, delivery operations and release review.
  */
 final class StaffActivationController extends Controller
 {
@@ -22,17 +23,35 @@ final class StaffActivationController extends Controller
         header('Cache-Control: no-store, private');
         header('Referrer-Policy: no-referrer');
 
-        // No production staff accounts may be activated by this staging endpoint.
-        if (getenv('ECOLOT_TEST_STAFF_ACTIVATION') !== '1') {
+        // Default OFF. Test mode retains the legacy disposable-DB gate.
+        // Live mode requires explicit, independent release sign-off, exact DB
+        // binding, and direct HTTPS (never trust arbitrary proxy headers).
+        $testRequested = getenv('ECOLOT_TEST_STAFF_ACTIVATION') === '1';
+        $liveRequested = getenv('ECOLOT_STAFF_ACTIVATION_LIVE') === '1';
+        if (!$testRequested && !$liveRequested) {
             http_response_code(503);
             $this->render('Staff activation is not yet available. Contact your administrator.');
             return;
         }
-
         $configured = getenv('DB_DATABASE');
-        if (!is_string($configured) || preg_match('/^ecolot_test_[a-z0-9_]+$/D', $configured) !== 1) {
+        $disposable = is_string($configured)
+            && preg_match('/^ecolot_test_[a-z0-9_]+$/D', $configured) === 1;
+        $testMode = $testRequested && !$liveRequested && $disposable;
+        $secureTransport = isset($_SERVER['HTTPS'])
+            && is_string($_SERVER['HTTPS'])
+            && $_SERVER['HTTPS'] !== ''
+            && strtolower($_SERVER['HTTPS']) !== 'off';
+        $expectedDb = getenv('ECOLOT_STAFF_ONBOARDING_DB');
+        $liveMode = $liveRequested && !$testRequested && !$disposable
+            && is_string($configured) && $configured !== ''
+            && getenv('ECOLOT_STAFF_ACTIVATION_REVIEWED') === '1'
+            && is_string($expectedDb) && $expectedDb === $configured
+            && $secureTransport;
+        if (!$testMode && !$liveMode) {
             http_response_code(503);
-            $this->render('Staff activation is only available in an isolated test environment.');
+            $this->render($testRequested
+                ? 'Staff activation is only available in an isolated test environment.'
+                : 'Staff activation is not enabled for this environment.');
             return;
         }
 
@@ -75,7 +94,12 @@ final class StaffActivationController extends Controller
                 return;
             }
 
-            (new StaffFirstLoginActivationService($db))->activate($mobile, $code, $password);
+            $activation = new StaffFirstLoginActivationService($db);
+            if ($liveMode) {
+                $activation->activateWithAcceptedSms($mobile, $code, $password);
+            } else {
+                $activation->activate($mobile, $code, $password);
+            }
             Csrf::regenerate();
             Session::flash('auth_success', 'Staff account activated. You can now sign in with your new password.');
             $this->redirect('/login');

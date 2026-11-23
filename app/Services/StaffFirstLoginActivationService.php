@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 /**
- * Phase 4B — redeem a previously provisioned invitation and set the initial password.
- * Backend-only: no route, UI, SMS provider or production migration is wired here.
- * Only use from a rate-limited, CSRF-protected activation endpoint once SMS delivery
- * to the verified mobile number has been implemented and tested.
+ * Phase 4J: redeem an approved invitation and set the initial password.
+ * Legacy activate() is disposable-test-only. activateWithAcceptedSms() requires
+ * a matching ACCEPTED outbox message, and never initiates SMS itself.
+ * HTTP environment/CSRF/rate limits are enforced by StaffActivationController.
  */
 final class StaffFirstLoginActivationService
 {
@@ -19,13 +19,41 @@ final class StaffFirstLoginActivationService
     }
 
     /**
-     * Set a first-login password and activate a pending staff user exactly once.
+     * Test-only first-login password setup for the original Phase 4B fixtures.
      * The activation code is not logged or persisted, and must not enter PHP sessions.
      *
      * @return array{user_id:int,role:string}
      */
     public function activate(string $mobile, string $activationCode, string $newPassword): array
     {
+        // Legacy Phase 4B entry point is for isolated integration tests ONLY.
+        // It does not attest that an activation SMS was accepted by the provider.
+        $database = $this->db->query('SELECT DATABASE()')->fetchColumn();
+        if (!is_string($database) || preg_match('/^ecolot_test_[a-z0-9_]+$/D', $database) !== 1) {
+            throw new DomainException('Legacy activation requires a disposable test database.');
+        }
+        return $this->activateInternal($mobile, $activationCode, $newPassword, false);
+    }
+
+    /**
+     * Production-candidate redemption: require an ACCEPTED SMS outbox entry
+     * tied to the SAME unconsumed token and code hash. A provider response is
+     * not proof of handset delivery; presenting the code proves possession.
+     * Caller must enforce HTTP CSRF, HTTPS, rate limits and DB binding.
+     * @return array{user_id:int,role:string}
+     */
+    public function activateWithAcceptedSms(string $mobile, string $activationCode, string $newPassword): array
+    {
+        return $this->activateInternal($mobile, $activationCode, $newPassword, true);
+    }
+
+    /** @return array{user_id:int,role:string} */
+    private function activateInternal(
+        string $mobile,
+        string $activationCode,
+        string $newPassword,
+        bool $requireAcceptedSms
+    ): array {
         $normalizedMobile = MobileNumber::normalize($mobile);
         $code = strtolower(trim($activationCode));
         if ($normalizedMobile === null || preg_match('/^[0-9a-f]{32}$/D', $code) !== 1) {
@@ -70,6 +98,25 @@ final class StaffFirstLoginActivationService
                 throw new DomainException(self::GENERIC_FAILURE);
             }
 
+            if ($requireAcceptedSms) {
+                // The selected token is row-locked. Do not allow activation
+                // when the provider rejected, timed out, or never attempted SMS.
+                $delivery = $this->db->prepare(
+                    "SELECT dispatch_id FROM staff_activation_sms_outbox
+                     WHERE activation_id = :activation_id AND user_id = :user_id
+                       AND code_hash_snapshot = :code_hash AND state = 'ACCEPTED'
+                     LIMIT 1 FOR UPDATE"
+                );
+                $delivery->execute([
+                    'activation_id' => (int) $account['activation_id'],
+                    'user_id' => (int) $account['user_id'],
+                    'code_hash' => (string) $account['code_hash'],
+                ]);
+                if ($delivery->fetchColumn() === false) {
+                    throw new DomainException(self::GENERIC_FAILURE);
+                }
+            }
+
             $expected = (string) $account['code_hash'];
             if (!hash_equals($expected, hash('sha256', $code))) {
                 // Deliberately commit a failed attempt: rolling back would undo the lockout.
@@ -85,7 +132,13 @@ final class StaffFirstLoginActivationService
                 throw new DomainException(self::GENERIC_FAILURE);
             }
 
-            $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+            // Prefer Argon2id when available. Bcrypt silently truncates at
+            // 72 bytes, so never accept a longer password on fallback.
+            $algorithm = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
+            if ($algorithm === PASSWORD_DEFAULT && strlen($newPassword) > 72) {
+                throw new InvalidArgumentException('Password is too long for this server. Use at most 72 UTF-8 bytes.');
+            }
+            $newHash = password_hash($newPassword, $algorithm);
             if ($newHash === false) {
                 throw new RuntimeException('Password could not be secured.');
             }
