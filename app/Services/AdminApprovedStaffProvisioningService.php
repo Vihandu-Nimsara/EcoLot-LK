@@ -66,6 +66,68 @@ final class AdminApprovedStaffProvisioningService
         return $this->provisionInsideTransaction($requestId, $adminId);
     }
 
+
+    /**
+     * Phase 4H candidate: stage a verified staff account and encrypted SMS job
+     * in one transaction. NO network delivery, HTTP route, or activation here.
+     *
+     * Disabled by default AND restricted to an explicitly named database.
+     * This is not a general-purpose account creation API; production rollout
+     * still needs reviewed migrations, key operations and dispatcher.
+     *
+     * @return array{request_id:int,user_id:int,role:string,dispatch_id:int}
+     */
+    public function stageApprovedWithEncryptedSms(
+        int $requestId,
+        int $adminId,
+        string $base64EncryptionKey
+    ): array {
+        if (getenv('ECOLOT_STAFF_ONBOARDING_STAGE') !== '1') {
+            throw new DomainException('Staff onboarding atomic staging is disabled.');
+        }
+        $allowedDatabase = getenv('ECOLOT_STAFF_ONBOARDING_DB');
+        if (!is_string($allowedDatabase)
+            || preg_match('/^[A-Za-z0-9_]+$/D', $allowedDatabase) !== 1) {
+            throw new DomainException('An explicit onboarding database must be configured.');
+        }
+        $actualDatabase = $this->db->query('SELECT DATABASE()')->fetchColumn();
+        if (!is_string($actualDatabase) || !hash_equals($allowedDatabase, $actualDatabase)) {
+            throw new DomainException('Staff onboarding database mismatch.');
+        }
+        if ($requestId <= 0 || $adminId <= 0) {
+            throw new InvalidArgumentException('Invalid request or administrator.');
+        }
+        if ($this->db->inTransaction()) {
+            throw new LogicException('Atomic staging owns its database transaction.');
+        }
+        // Validate encryption key before any database mutation.
+        $outbox = new StaffActivationSmsOutboxWriter($this->db, $base64EncryptionKey);
+        $this->db->beginTransaction();
+        try {
+            $created = $this->provisionInsideTransaction($requestId, $adminId);
+            $dispatchId = $outbox->stageWithinTransaction(
+                $requestId,
+                (int) $created['user_id'],
+                $adminId,
+                (string) $created['activation_code']
+            );
+            // Do not return the one-time credential to Admin UI or logs.
+            unset($created['activation_code']);
+            $this->db->commit();
+            return [
+                'request_id' => $requestId,
+                'user_id' => (int) $created['user_id'],
+                'role' => (string) $created['role'],
+                'dispatch_id' => $dispatchId,
+            ];
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
+        }
+    }
+
     /** Validate, create PENDING user/profile, token, request link and audit in the active transaction. */
     private function provisionInsideTransaction(int $requestId, int $adminId): array
     {
