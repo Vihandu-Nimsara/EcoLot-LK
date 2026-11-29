@@ -330,3 +330,16 @@
 .users-page .srl-ready-ok { color:#126d44; }
 .users-page .srl-ready-blocked { color:#995723; }
 .users-page .srl-provision-disabled[disabled] { opacity:.55; cursor:not-allowed; }
+
+/* Phase 4K-B: test-only Admin staging action (production disabled). */
+.staff-requests-live .srl-stage-test-form { margin-top: 16px; padding: 15px; border: 1px solid #badac8; border-radius: 12px; background: #f5fbf7; }
+.staff-requests-live .srl-test-warning { margin: 0 0 12px; color: #285a40; font-size: 13px; line-height: 1.55; }
+.staff-requests-live .srl-test-warning strong { display: block; }
+.staff-requests-live .srl-stage-confirm { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; line-height: 1.5; }
+.staff-requests-live .srl-stage-confirm input[type="checkbox"] { width: auto; min-width: 17px; height: 17px; margin: 2px 0 0; accent-color: #168653; }
+.staff-requests-live .srl-stage-test-form .srl-form-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.staff-requests-live .srl-stage-result { margin-top: 10px; font-size: 13px; color: #235a3c; line-height: 1.5; }
+.staff-requests-live .srl-stage-result.is-error { color: #a52e24; }
+.staff-requests-live .srl-stage-result:empty { display: none; }
+.staff-requests-live .srl-test-unavailable { font-size: 13px; line-height: 1.55; color: #695c40; }
+.staff-requests-live .srl-provision-disabled { opacity: .64; cursor: not-allowed; }

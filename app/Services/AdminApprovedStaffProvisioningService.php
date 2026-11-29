@@ -23,10 +23,16 @@ final class AdminApprovedStaffProvisioningService
     /**
      * @return array{user_id:int,request_id:int,role:string,activation_code:string,expires_at:string}
      * The caller receives a ONE-TIME secret and MUST NOT log or render it to Admin HTML.
-     * Production code must not call this until secure delivery, expiry and redemption are wired.
+     * This legacy API is restricted to disposable databases; never use it in production.
      */
     public function provision(int $requestId, int $adminId): array
     {
+        // Legacy plaintext-code API is retained only for isolated regression tests.
+        // The atomic encrypted staging method is the only supported rollout path.
+        $database = $this->db->query('SELECT DATABASE()')->fetchColumn();
+        if (!is_string($database) || preg_match('/^ecolot_test_[a-z0-9_]+$/D', $database) !== 1) {
+            throw new DomainException('Legacy staff provisioning requires a disposable test database.');
+        }
         if ($requestId <= 0 || $adminId <= 0) {
             throw new InvalidArgumentException('Invalid request or administrator.');
         }
@@ -68,8 +74,8 @@ final class AdminApprovedStaffProvisioningService
 
 
     /**
-     * Phase 4H candidate: stage a verified staff account and encrypted SMS job
-     * in one transaction. NO network delivery, HTTP route, or activation here.
+     * Stage a verified staff account and encrypted SMS job
+     * in one transaction. No network delivery or activation here.
      *
      * Disabled by default AND restricted to an explicitly named database.
      * This is not a general-purpose account creation API; production rollout
@@ -80,7 +86,8 @@ final class AdminApprovedStaffProvisioningService
     public function stageApprovedWithEncryptedSms(
         int $requestId,
         int $adminId,
-        string $base64EncryptionKey
+        string $base64EncryptionKey,
+        bool $live = false
     ): array {
         if (getenv('ECOLOT_STAFF_ONBOARDING_STAGE') !== '1') {
             throw new DomainException('Staff onboarding atomic staging is disabled.');
@@ -89,6 +96,16 @@ final class AdminApprovedStaffProvisioningService
         if (!is_string($allowedDatabase)
             || preg_match('/^[A-Za-z0-9_]+$/D', $allowedDatabase) !== 1) {
             throw new DomainException('An explicit onboarding database must be configured.');
+        }
+        // Test callers retain their existing contract. Live mode requires independent gates.
+        if ($live) {
+            $configuredKey = StaffLiveProvisioningGuard::requireEnvironment();
+            if (!hash_equals($configuredKey, $base64EncryptionKey)) {
+                throw new DomainException('Live staging key mismatch.');
+            }
+            StaffLiveProvisioningGuard::requireDatabase($this->db);
+        } elseif (preg_match('/^ecolot_test_[a-z0-9_]+$/D', $allowedDatabase) !== 1) {
+            throw new DomainException('Phase 4K-A requires a disposable test database.');
         }
         $actualDatabase = $this->db->query('SELECT DATABASE()')->fetchColumn();
         if (!is_string($actualDatabase) || !hash_equals($allowedDatabase, $actualDatabase)) {

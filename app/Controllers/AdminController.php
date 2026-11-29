@@ -3,6 +3,11 @@ declare(strict_types=1);
 
 class AdminController extends Controller
 {
+    /** Optional PDO injection only for isolated Phase 4K route tests. */
+    public function __construct(private ?PDO $staffProvisionTestDb = null)
+    {
+    }
+
     public function dashboard(): void
     {
         Auth::requireRole('ADMIN');
@@ -77,7 +82,53 @@ class AdminController extends Controller
             'users' => $users,
             'userLoadError' => $userLoadError,
             'requestData' => $requestData,
+            // This only controls visibility of the test UI. POST enforces its own gates.
+            'staffProvisionTestUiEnabled' => $this->staffProvisionTestUiAllowed(),
+            'staffProvisionLiveUiEnabled' => $this->staffProvisionLiveUiAllowed(),
         ]);
+    }
+
+    /** Test-only UI; fail closed unless flags and the actual selected DB both match. */
+    private function staffProvisionTestUiAllowed(): bool
+    {
+        $expected = getenv('ECOLOT_STAFF_ONBOARDING_DB');
+        if (getenv('ECOLOT_STAFF_ADMIN_PROVISION_TEST') !== '1'
+            || getenv('ECOLOT_STAFF_ONBOARDING_STAGE') !== '1'
+            || !is_string($expected)
+            || preg_match('/^ecolot_test_[a-z0-9_]+$/D', $expected) !== 1
+            || getenv('ECOLOT_STAFF_DISPATCH_SEND') === '1'
+            || getenv('ECOLOT_STAFF_SMS_SEND') === '1') {
+            return false;
+        }
+        $key = getenv('ECOLOT_STAFF_SMS_OUTBOX_KEY_B64');
+        $keyBytes = is_string($key) ? base64_decode($key, true) : false;
+        if (!is_string($keyBytes) || strlen($keyBytes) !== 32) {
+            return false;
+        }
+        unset($keyBytes);
+        try {
+            $db = $this->staffProvisionTestDb ?? Database::connection();
+            return $db->query('SELECT DATABASE()')->fetchColumn() === $expected;
+        } catch (Throwable $error) {
+            return false;
+        }
+    }
+
+    /** Visibility only; the write path rechecks every release gate and approval. */
+    private function staffProvisionLiveUiAllowed(): bool
+    {
+        try {
+            StaffLiveProvisioningGuard::requireEnvironment();
+            if ($this->staffProvisionTestDb !== null) return false;
+            $db = Database::connection();
+            StaffLiveProvisioningGuard::requireDatabase($db);
+            $q = $db->prepare("SELECT u.user_id FROM users u JOIN administrators a ON a.user_id=u.user_id
+                WHERE u.user_id=? AND u.role='ADMIN' AND u.account_status='ACTIVE'");
+            $q->execute([Auth::id()]);
+            return $q->fetchColumn() !== false;
+        } catch (Throwable $error) {
+            return false;
+        }
     }
 
     /** Admin-only POST: record an official staff-request verification decision. */
@@ -132,7 +183,96 @@ class AdminController extends Controller
         $this->redirect('admin/users?view=requests', 303);
     }
 
-/** CEA Admin only: read-only staff provisioning readiness report. */
+    /**
+     * Default-OFF Admin POST. Separate test and live authorization; no network transport.
+     */
+    public function provisionStaffRequest(string $id): void
+    {
+        Auth::requireRole('ADMIN');
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, private');
+        header('X-Content-Type-Options: nosniff');
+
+        $requestId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $adminId = filter_var(Auth::id(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($requestId === false) {
+            $this->staffProvisionJson(404, ['error' => 'Staff request unavailable.']);
+            return;
+        }
+        if ($adminId === false) {
+            $this->staffProvisionJson(403, ['error' => 'Forbidden.']);
+            return;
+        }
+        if (!$this->hasValidCsrfToken()) {
+            $this->staffProvisionJson(403, ['error' => 'Invalid or expired form.']);
+            return;
+        }
+        $confirmation = $this->postString('confirm_provision');
+        $live = $confirmation === 'PROVISION_LIVE_STAFF';
+        if (!$live && $confirmation !== 'PROVISION_TEST_STAFF') {
+            $this->staffProvisionJson(400, ['error' => 'Explicit provisioning confirmation required.']);
+            return;
+        }
+
+        if ($live) {
+            try {
+                if ($this->staffProvisionTestDb !== null) throw new DomainException('Test injection forbidden in live mode.');
+                $key = StaffLiveProvisioningGuard::requireEnvironment();
+            } catch (Throwable $error) {
+                $this->staffProvisionJson(503, ['error' => 'Live staff provisioning is disabled.']);
+                return;
+            }
+        } else {
+            // All safeguards must be server-owned; never read flags/DB/keys from POST.
+            $expectedDatabase = getenv('ECOLOT_STAFF_ONBOARDING_DB');
+            if (getenv('ECOLOT_STAFF_ADMIN_PROVISION_TEST') !== '1'
+                || getenv('ECOLOT_STAFF_ONBOARDING_STAGE') !== '1'
+                || !is_string($expectedDatabase)
+                || preg_match('/^ecolot_test_[a-z0-9_]+$/D', $expectedDatabase) !== 1
+                || getenv('ECOLOT_STAFF_DISPATCH_SEND') === '1'
+                || getenv('ECOLOT_STAFF_SMS_SEND') === '1') {
+                $this->staffProvisionJson(503, ['error' => 'Staff test provisioning is disabled.']);
+                return;
+            }
+            $key = getenv('ECOLOT_STAFF_SMS_OUTBOX_KEY_B64');
+            $keyBytes = is_string($key) ? base64_decode($key, true) : false;
+            if (!is_string($keyBytes) || strlen($keyBytes) !== 32) {
+                $this->staffProvisionJson(503, ['error' => 'Staff test provisioning is not configured.']);
+                return;
+            }
+            unset($keyBytes);
+
+        }
+
+        try {
+            $db = $this->staffProvisionTestDb ?? Database::connection();
+            $created = (new AdminApprovedStaffProvisioningService($db))
+                ->stageApprovedWithEncryptedSms((int) $requestId, (int) $adminId, $key, $live);
+            $this->staffProvisionJson(201, [
+                'request_id' => (int) $created['request_id'],
+                'user_id' => (int) $created['user_id'],
+                'role' => (string) $created['role'],
+                'account_status' => 'PENDING',
+                'sms_outbox_status' => 'STAGED_NOT_SENT',
+                'dispatch_id' => (int) $created['dispatch_id'],
+            ]);
+        } catch (DomainException $error) {
+            // Never echo applicant data, database errors, or one-time secrets.
+            $this->staffProvisionJson(409, ['error' => 'Request is not eligible for provisioning.']);
+        } catch (Throwable $error) {
+            error_log('Staff provisioning failed: ' . $error::class);
+            $this->staffProvisionJson(503, ['error' => $live ? 'Provisioning failed safely. Reload and verify status.' : 'Test provisioning failed safely.']);
+        }
+    }
+
+    /** @param array<string, int|string> $payload */
+    private function staffProvisionJson(int $status, array $payload): void
+    {
+        http_response_code($status);
+        echo json_encode($payload, JSON_THROW_ON_ERROR);
+    }
+
+    /** CEA Admin only: read-only staff provisioning readiness report. */
 public function staffProvisionReadiness(string $id): void
 {
     Auth::requireRole('ADMIN');

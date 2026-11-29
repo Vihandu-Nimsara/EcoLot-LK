@@ -114,7 +114,10 @@ return static function (Router $router, array $app): void {
     $router->group('/admin', static function (Router $router): void {
         $router->get('/users', 'AdminController@Users');
         $router->post('/staff-requests/{id}/review', 'AdminController@reviewStaffRequest');
+        $router->post('/staff-requests/{id}/provision', 'AdminController@provisionStaffRequest');
         $router->get('/staff-requests/{id}/provision-readiness', 'AdminController@staffProvisionReadiness');
+        $router->get('/staff-requests/{id}/activation-management', 'AdminStaffActivationController@show');
+        $router->post('/staff-requests/{id}/activation-management', 'AdminStaffActivationController@submit');
         $router->get('/recycler-verification', 'AdminController@recyclerVerification');
         $router->get('/recycler-verification/{id}', 'AdminController@recyclerDetails');
         $router->post('/recycler-verification/{id}/review', 'AdminController@reviewRecycler');

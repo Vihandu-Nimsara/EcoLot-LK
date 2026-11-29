@@ -40,7 +40,7 @@ final class StaffActivationSmsGateway
             throw new InvalidArgumentException('Invalid staff activation credential.');
         }
         $message = 'EcoLot LK staff activation code: ' . strtolower($activationCode)
-            . '. Expires in 24 hours. Use the EcoLot LK staff activation page. Never share this code.';
+            . '. Use before expiry on the EcoLot LK staff activation page. Never share this code.';
 
         if (strlen($message) > 160 || preg_match('/[^\x20-\x7E]/D', $message) === 1) {
             throw new LogicException('Unexpected staff SMS template format.');

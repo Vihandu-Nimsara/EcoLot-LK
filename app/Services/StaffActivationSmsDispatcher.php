@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Phase 4I candidate: single-attempt, durable SMS dispatch for the Phase 4H outbox.
- * No route, worker or scheduled job is connected. OFF by default. No automatic retries.
+ * CLI one-job worker available; OFF by default. No automatic retries.
  *
  * A SENDING row whose owner crashes MUST be reconciled manually; a new call never
  * claims it again. Provider acceptance is not proof of delivery to a handset.
@@ -237,11 +237,14 @@ final class StaffActivationSmsDispatcher
                 || getenv('ECOLOT_STAFF_DISPATCH_SEND') === '1') {
                 throw new DomainException('Fake SMS dispatch requires isolated disposable test database.');
             }
-        } elseif (getenv('ECOLOT_STAFF_DISPATCH_SEND') !== '1'
-            || getenv('ECOLOT_STAFF_SMS_SEND') !== '1'
-            || getenv('ECOLOT_STAFF_DISPATCH_REVIEWED') !== '1'
-            || preg_match('/^ecolot_test_[a-z0-9_]+$/D', $current) === 1) {
-            throw new DomainException('Live staff SMS dispatcher is disabled until reviewed rollout.');
+        } else {
+            StaffActivationLiveDispatchGuard::requireEnvironment();
+            StaffActivationLiveDispatchGuard::requireDatabase($this->db);
+            if ((int)$this->db->query("SELECT COALESCE(IS_USED_LOCK('ecolot_lk_staff_sms_worker_v1')=CONNECTION_ID(),0)")->fetchColumn() !== 1) {
+                throw new DomainException('Live dispatcher requires the worker lock on this connection.');
+            }
+            $root = defined('APP_ROOT') ? APP_ROOT : dirname(__DIR__, 2);
+            StaffActivationLiveDispatchGuard::requireProvider(require $root . '/config/sms.php');
         }
     }
 

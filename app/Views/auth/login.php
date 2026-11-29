@@ -109,7 +109,10 @@
                 Don't have an account?
                 <button type="button" data-account-chooser-open>Create an account</button>
             </p>
-            <p class="staff-activation-link">New Municipal Officer or Collector? <a href="<?= htmlspecialchars($basePath . '/staff/activate', ENT_QUOTES, 'UTF-8') ?>">Activate staff account</a></p>
+            <p class="staff-activation-link">Already approved as staff? <a href="<?= htmlspecialchars($basePath . '/staff/activate', ENT_QUOTES, 'UTF-8') ?>">Enter one-time activation code</a></p>
+            <?php if (!empty($staffApplicationFormUrl)): ?>
+                <p class="staff-application-link">Not registered yet? <a href="<?= htmlspecialchars((string) $staffApplicationFormUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Apply for Staff Account (Google Form)</a></p>
+            <?php endif; ?>
         </div>
 
         <div class="login-leaf-artwork aria-hidden="true">
@@ -167,6 +170,17 @@
                     <p>For licensed e-waste recyclers applying to use EcoLot LK.</p>
                 </div>
                 <a href="<?= htmlspecialchars($basePath . '/register/recycler', ENT_QUOTES, 'UTF-8') ?>">Continue</a>
+            </article>
+            <article class="account-option">
+                <div>
+                    <h3>Municipal Officer / Collector</h3>
+                    <p>Apply for a staff account using the official Google Form. An Admin must independently verify and approve your appointment before provisioning.</p>
+                </div>
+                <?php if (!empty($staffApplicationFormUrl)): ?>
+                    <a href="<?= htmlspecialchars((string) $staffApplicationFormUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Open Google Form</a>
+                <?php else: ?>
+                    <span class="account-option-unavailable">Application form not yet configured</span>
+                <?php endif; ?>
             </article>
         </div>
     </section>

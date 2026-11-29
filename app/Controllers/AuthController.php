@@ -148,6 +148,37 @@ class AuthController extends Controller
             && ($user['mobile_verified_at'] ?? null) === null;
     }
 
+    /** Only expose a configured Google Form. Unset or unsafe URLs are not rendered. */
+    private function staffApplicationFormUrl(): ?string
+    {
+        $url = getenv('ECOLOT_STAFF_APPLICATION_FORM_URL');
+        if (!is_string($url) || $url === '' || strlen($url) > 2048
+            || preg_match('/[\x00-\x20\x7f]/', $url) === 1) {
+            return null;
+        }
+        $parts = parse_url($url);
+        if (!is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
+            || isset($parts['fragment'])) {
+            return null;
+        }
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = (string) ($parts['path'] ?? '');
+        $query = (string) ($parts['query'] ?? '');
+        if ($query !== '' && preg_match('/^usp=[A-Za-z0-9_-]+$/D', $query) !== 1) {
+            return null;
+        }
+        if ($host === 'forms.gle' && $query === ''
+            && preg_match('~^/[A-Za-z0-9_-]+/?$~D', $path) === 1) {
+            return $url;
+        }
+        if ($host === 'docs.google.com'
+            && preg_match('~^/forms/d/(?:e/)?[A-Za-z0-9_-]+/viewform/?$~D', $path) === 1) {
+            return $url;
+        }
+        return null;
+    }
+
     private function renderLogin(
         ?string $error = null,
         string $oldMobile = '',
@@ -158,6 +189,7 @@ class AuthController extends Controller
             'error' => $error,
             'success' => Session::pullFlash('auth_success'),
             'oldMobile' => $oldMobile,
+            'staffApplicationFormUrl' => $this->staffApplicationFormUrl(),
         ]);
     }
 

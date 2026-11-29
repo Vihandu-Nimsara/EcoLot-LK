@@ -16,12 +16,12 @@ final class AdminStaffService
     }
 
     /**
-     * Create a staff account.
+     * Legacy test-only direct staff creation.
      *
      * Must only be called after an authenticated Admin request
      * has passed authorization and CSRF validation.
      *
-     * Returns the temporary password once, after commit.
+     * Returns the temporary password once, after commit, in disposable tests only.
      * Never persist or log the plaintext password.
      */
     public function createStaff(
@@ -31,6 +31,12 @@ final class AdminStaffService
         string $mobile,
         string $role
     ): array {
+        // Never create ACTIVE staff with reusable temporary credentials on a live DB.
+        // Retain this legacy method only for isolated regression fixtures.
+        $database = $this->db->query('SELECT DATABASE()')->fetchColumn();
+        if (!is_string($database) || preg_match('/^ecolot_test_[a-z0-9_]+$/D', $database) !== 1) {
+            throw new DomainException('Legacy direct staff creation requires a disposable test database.');
+        }
         $fullName = trim($fullName);
         $email = strtolower(trim($email));
         $role = strtoupper(trim($role));

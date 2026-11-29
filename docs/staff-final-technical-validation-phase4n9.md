@@ -1,0 +1,22 @@
+# Staff onboarding: consolidated technical validation
+
+## Scope and current verdict
+The latest 4N8 terminal report shows that offline live guards and isolated reconciliation passed. The release migration rehearsal and fake dispatch tests passed previously. These are not positive live-path acceptance. This candidate adds tests and a runbook only. It does not modify application services, enable flags, run real SMS, commit, or deploy.
+
+## Run
+Use PHP CLI 8.2 with PDO MySQL, OpenSSL, proc_open, and local test-database creation permissions. Use only the fictional CSV already validated. Run the new race test first, then the consolidated runner. The runner clears onboarding environment flags only in its own process. The tests use disposable databases and fake transports; existing tests require the repository's sample CSV and fixture files.
+
+The concurrency harness starts independent PHP processes and PDO sessions behind a start barrier. It races provisioning, dispatch, reissue and activation, verifies durable row/audit counts, simulates an exit inside fake transport after the SENDING commit, and checks named-lock contention. A race is a bounded test, not a proof of every possible interleaving. The worker lock uses a disposable lock name. Fixture code/key values travel through private process pipes and are not printed. The child is terminated on timeout; cleanup drops only the exact newly created disposable schema. No actual provider calls. If any test fails, stop, retain the terminal output, and do not advance release flags.
+
+## Crash containment is not crash recovery
+The dispatcher commits SENDING before provider I/O; a process exit or outcome-write failure can leave that row SENDING. A subsequent dispatcher does not reclaim it. This prevents automatic duplicate sends but can strand the invitation. Existing reconciliation accepts only completed UNKNOWN rows with finished_at, and cannot resolve SENDING. The test intentionally expects this fail-closed behavior. A timeout or free advisory lock does not prove the previous process stopped: the connection can disappear while a provider request continues.
+
+Production response: stop new worker invocations, verify the original process and all other worker processes are stopped independently of database locks, preserve the dispatch record, obtain a provider case that identifies the specific submission, verify the current token and account, and escalate to the release operator. Do not infer rejection from absence of delivery or elapsed time; do not reset to PENDING, manually change status, delete the job, or reissue while uncertain. A reviewed audited recovery transition for stranded SENDING/CLAIMED is still required before claiming complete production recovery. If the evidence remains inconclusive, keep the invitation blocked and handle the case offline.
+
+## Remaining release acceptance (one consolidated checklist)
+- Run the new concurrency test and consolidated regression on the exact checked-out source. Review actual MariaDB results, not merely syntax.
+- Audit and close the stranded-worker recovery gap and review lock scope, mixed-mode guards, failure handling, and production route exposure. Evidence and identity references are operator attestations, not automatic provider/identity verification. Define an explicit escalation policy for exhausted replacements, wrong registered mobile, lost encryption key and unresolvable provider outcomes.
+- Inspect production schema metadata read-only, review backup/restore, and obtain authorization before applying the two reviewed additive DDL statements. Check partial-DDL recovery and exact constraints. Do not equate clean test schema with production schema compatibility.
+- Confirm HTTPS, role authorization, outbox encryption key storage and recovery, provider account/sender approval, and separate web vs CLI flags. Keep all live actions disabled until authorized. Do not paste credentials, applicant data or SMS codes into chat or git.
+- Execute controlled positive live-path acceptance with a consenting test recipient, separately approved DB writes and SMS; verify actual handset receipt and password activation/login. Verify recovery and provider evidence operationally. No live acceptance is implied by this test package.
+- Check git diff and changed paths, explicitly exclude scripts/import_staff_account_requests_local.php and all CSVs/credentials, review teammate boundaries, and obtain approval before commit/PR.
