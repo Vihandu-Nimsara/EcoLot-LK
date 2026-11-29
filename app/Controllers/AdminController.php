@@ -950,15 +950,13 @@ public function staffProvisionReadiness(string $id): void
 
     public function categoriesAndItems(): void
     {
-        Auth::requireRole('ADMIN');
-        $this->view('admin/categories-items', ['currentPage' => 'categories-items']);
+        (new AdminCatalogueController())->index();
 
     }
 
     public function riskRules(): void
     {
-        Auth::requireRole('ADMIN');
-        $this->view('admin/risk-rules', ['currentPage' => 'risk-rules']);
+        (new AdminRiskRuleController())->index();
     }
 
     public function reports(): void
