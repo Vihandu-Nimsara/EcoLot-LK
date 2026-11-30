@@ -951,12 +951,6 @@ public function staffProvisionReadiness(string $id): void
         $this->viewRecyclerLicense($id,$scopeId);
     }
 
-    public function categoriesAndItems(): void
-    {
-        (new AdminCatalogueController())->index();
-
-    }
-
     public function riskRules(): void
     {
         (new AdminRiskRuleController())->index();
