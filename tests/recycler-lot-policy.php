@@ -58,6 +58,38 @@ $reject(fn () => $service->placeBid($owner, $newLot, '200'), 'Actual HIGH bypass
 verify($lots->isEligible($newLot, $f['users']['competitor']), 'Approved HIGH capability allows bid with valid evidence');
 $exec('UPDATE recycler_capabilities SET can_handle_high_risk = 1 WHERE recycler_user_id = ?', [$owner]);
 $current = (new AuthorizedRecycler($db))->selectedLicenseForRecycler($owner);
+$scope = $db->query('SELECT * FROM recycler_license_scopes WHERE license_id = ' . (int) $current['license_id'])->fetch();
+$pendingScope = "UPDATE recycler_license_scopes SET scope_status = 'PENDING',
+    reviewed_at = NULL, reviewed_by_admin_user_id = NULL, review_note = NULL WHERE scope_id = ?";
+$restoreScope = "UPDATE recycler_license_scopes SET scope_status = 'VERIFIED',
+    reviewed_at = ?, reviewed_by_admin_user_id = ?, review_note = ? WHERE scope_id = ?";
+$scopeReview = [$scope['reviewed_at'], $scope['reviewed_by_admin_user_id'], $scope['review_note'], $scope['scope_id']];
+$exec($pendingScope, [$scope['scope_id']]);
+verify($lots->findVisibleForRecycler($newLot, $owner) === null, 'Pending scope hides available lot from non-bidder');
+verify(!(bool) $lots->findVisibleForRecycler($lot, $owner)['can_bid'], 'Owned history remains visible with pending scope');
+$reject(fn () => $service->placeBid($owner, $newLot, '200'), 'Pending scope allowed bid creation');
+$reject(fn () => $service->updateBid($owner, $bid, '300'), 'Pending scope allowed revision');
+$exec($restoreScope, $scopeReview);
+$exec('UPDATE recycler_license_scopes SET document_sha256 = ? WHERE scope_id = ?', [str_repeat('a',64), $scope['scope_id']]);
+verify(!$lots->isEligible($newLot, $owner), 'Mismatched document hash denies eligibility');
+$exec('UPDATE recycler_license_scopes SET document_sha256 = ? WHERE scope_id = ?', [$scope['document_sha256'], $scope['scope_id']]);
+$exec('UPDATE recycler_license_scopes SET covers_high_risk = 0 WHERE scope_id = ?', [$scope['scope_id']]);
+verify(!$lots->isEligible($newLot, $owner), 'A high-risk capability cannot substitute for high-risk scope evidence');
+$exec('UPDATE recycler_license_scopes SET covers_high_risk = 1 WHERE scope_id = ?', [$scope['scope_id']]);
+$document = APP_ROOT . '/storage/' . $current['document_path'];
+$original = file_get_contents($document);
+verify(is_string($original), 'Synthetic licence PDF is readable');
+try {
+    file_put_contents($document, "%PDF-1.4\nSynthetic replacement bytes\n%%EOF\n");
+    verify(!$lots->isEligible($newLot, $owner), 'Changed licence PDF bytes invalidate matching scope metadata');
+} finally {
+    file_put_contents($document, $original);
+}
+$syntheticBid = $service->placeBid($owner, $newLot, '200');
+$exec($pendingScope, [$scope['scope_id']]);
+$service->withdrawBid($owner, $syntheticBid);
+verify((new RecyclerBid($db))->findOwnedBid($syntheticBid, $owner)['bid_status'] === 'WITHDRAWN', 'Missing scope does not block withdrawal');
+$exec($restoreScope, $scopeReview);
 $exec("INSERT INTO recycler_licenses (recycler_user_id, license_number, expiry_date, license_status,
     reviewed_by_admin_user_id, reviewed_at) VALUES (?, ?, CURRENT_DATE + INTERVAL 2 YEAR, 'VALID', ?, CURRENT_TIMESTAMP)",
     [$owner, $f['tag'] . '-historical', $f['users']['admin']]);
@@ -99,6 +131,10 @@ $exec('UPDATE recycler_capabilities SET can_handle_high_risk = 1 WHERE recycler_
 $exec('UPDATE recycler_licenses SET expiry_date = CURRENT_DATE - INTERVAL 1 DAY WHERE license_id = ?', [$current['license_id']]);
 $reject(fn () => $officerLots->act($lot, $officer, $award), 'Officer awarded a bid after the selected licence expired');
 $exec('UPDATE recycler_licenses SET expiry_date = ? WHERE license_id = ?', [$current['license_expiry'], $current['license_id']]);
+$exec($pendingScope, [$scope['scope_id']]);
+verify(!(bool) array_column($officerLots->details($lot, $officer)['bids'], 'eligible', 'bid_id')[$bid], 'Pending scope excludes Officer award candidate');
+$reject(fn () => $officerLots->act($lot, $officer, $award), 'Officer awarded without verified scope');
+$exec($restoreScope, $scopeReview);
 $model = new RecyclerBid($db);
 $db->exec("CREATE TRIGGER test_reject_handover BEFORE INSERT ON handover_records
     FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Synthetic handover failure'");

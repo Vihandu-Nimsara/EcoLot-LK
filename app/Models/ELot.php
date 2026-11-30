@@ -37,6 +37,7 @@ final class ELot extends Model
             l.bidding_open_at,
             l.bidding_close_at,
             (" . self::eligibilitySql() . ") AS can_bid,
+            (" . ELotSourceRisk::highSql() . ") AS scope_high_risk,
             (
                 l.lot_status = 'OPEN_FOR_BIDDING'
                 AND CURRENT_TIMESTAMP < l.bidding_close_at
@@ -67,12 +68,14 @@ final class ELot extends Model
 
     public function eligibleForRecycler(int $userId): array
     {
-        return $this->query(
+        $rows = $this->query(
             $this->recyclerSelect()
             . ' HAVING can_bid = 1 ORDER BY l.bidding_close_at, l.e_lot_id',
             self::eligibilityParameters($userId)
                 + ['own_user' => $userId]
         )->fetchAll();
+        $rows = ELotRecyclerAuthorization::checkRows($this->db, $userId, $rows, 'can_bid');
+        return array_values(array_filter($rows, static fn (array $row): bool => (bool) $row['can_bid']));
     }
 
     public function findVisibleForRecycler(
@@ -90,7 +93,11 @@ final class ELot extends Model
                 ]
         )->fetch();
 
-        return $row ?: null;
+        if (!$row) {
+            return null;
+        }
+        [$row] = ELotRecyclerAuthorization::checkRows($this->db, $userId, [$row], 'can_bid');
+        return $row['can_bid'] || $row['bid_id'] !== null ? $row : null;
     }
 
     public function itemDetails(int $lotId): array
@@ -128,12 +135,14 @@ final class ELot extends Model
 
     public function isEligible(int $lotId, int $userId): bool
     {
-        return (bool) $this->query(
-            'SELECT 1 FROM e_lots l WHERE l.e_lot_id = :lot AND '
-                . self::eligibilitySql(),
-            self::eligibilityParameters($userId)
-                + ['lot' => $lotId]
-        )->fetchColumn();
+        $row = $this->query(
+            'SELECT l.category_id, (' . ELotSourceRisk::highSql() . ') AS scope_high_risk
+             FROM e_lots l WHERE l.e_lot_id = :lot AND ' . self::eligibilitySql(),
+            self::eligibilityParameters($userId) + ['lot' => $lotId]
+        )->fetch();
+        return $row && ELotRecyclerAuthorization::hasMatchingScope(
+            $this->db, $userId, (int) $row['category_id'], (bool) $row['scope_high_risk']
+        );
     }
 
     // =========================================================

@@ -85,6 +85,9 @@ $assert(RecyclerBidService::suggestedAmount($bids->highestSubmittedForLot($lotId
 $service->updateBid($user, $bidId, '150');
 $afterRevisions = $bids->findOwnedBid($bidId, $user);
 foreach (['bid_id', 'submitted_at', 'e_lot_id', 'recycler_user_id', 'reviewed_at', 'reviewed_by_officer_user_id'] as $field) $assert($afterRevisions[$field] === $bid[$field], 'Downward revision preserves ' . $field);
+// Keep the fixture's scope snapshot aligned when exercising same-day licence expiry.
+$restoreExpiry = "UPDATE recycler_licenses l JOIN recycler_license_scopes s ON s.license_id = l.license_id
+    SET l.expiry_date = CURRENT_DATE, s.expiry_date = CURRENT_DATE WHERE l.recycler_user_id = ?";
 // Use a second lot for create eligibility checks, preserving every bid row.
 $exec("INSERT INTO e_lots (lot_code, created_by_collector_user_id, category_id, title, lot_status, verified_by_officer_user_id, verified_at, bidding_open_at, bidding_close_at) SELECT CONCAT(lot_code, '-2'), created_by_collector_user_id, category_id, title, lot_status, verified_by_officer_user_id, verified_at, bidding_open_at, bidding_close_at FROM e_lots WHERE e_lot_id = ?", [$lotId]);
 $emptyLot = (int) $db->lastInsertId();
@@ -94,7 +97,7 @@ $cases = [
     ["UPDATE users SET account_status = 'SUSPENDED' WHERE user_id = ?", "UPDATE users SET account_status = 'ACTIVE' WHERE user_id = ?", [$user], 'Inactive account'],
     ["UPDATE authorized_recyclers SET verification_status = 'PENDING', reviewed_by_admin_user_id = NULL, reviewed_at = NULL WHERE user_id = ?", "UPDATE authorized_recyclers SET verification_status = 'VERIFIED', reviewed_by_admin_user_id = " . $f['users']['admin'] . ", reviewed_at = CURRENT_TIMESTAMP WHERE user_id = ?", [$user], 'Pending recycler'],
     ["UPDATE authorized_recyclers SET verification_status = 'REJECTED', review_note = 'Fixture rejection' WHERE user_id = ?", "UPDATE authorized_recyclers SET verification_status = 'VERIFIED', review_note = NULL WHERE user_id = ?", [$user], 'Rejected recycler'],
-    ["UPDATE recycler_licenses SET expiry_date = CURRENT_DATE - INTERVAL 1 DAY WHERE recycler_user_id = ?", "UPDATE recycler_licenses SET expiry_date = CURRENT_DATE WHERE recycler_user_id = ?", [$user], 'Expired licence'],
+    ["UPDATE recycler_licenses SET expiry_date = CURRENT_DATE - INTERVAL 1 DAY WHERE recycler_user_id = ?", $restoreExpiry, [$user], 'Expired licence'],
     ["UPDATE recycler_licenses SET license_status = 'REVOKED' WHERE recycler_user_id = ?", "UPDATE recycler_licenses SET license_status = 'VALID' WHERE recycler_user_id = ?", [$user], 'Invalid licence'],
     ["UPDATE recycler_capabilities SET capability_status = 'SUSPENDED' WHERE recycler_user_id = ?", "UPDATE recycler_capabilities SET capability_status = 'APPROVED' WHERE recycler_user_id = ?", [$user], 'Suspended capability'],
     ["UPDATE e_lots SET bidding_open_at = CURRENT_TIMESTAMP + INTERVAL 1 DAY WHERE e_lot_id IN (?, ?)", "UPDATE e_lots SET bidding_open_at = CURRENT_TIMESTAMP - INTERVAL 1 DAY WHERE e_lot_id IN (?, ?)", [$lotId, $emptyLot], 'Before open'],
@@ -155,7 +158,7 @@ $assert(count($bids->listForRecycler($user)) === 1, 'Withdrawn row remains in hi
 $assert($bids->submittedCountForLot($lotId) === 1 && $bids->highestSubmittedForLot($lotId) === '1000.00', 'Withdrawn excluded from aggregates');
 $exec("UPDATE recycler_bids SET bid_status = 'REJECTED', reviewed_by_officer_user_id = ?, reviewed_at = CURRENT_TIMESTAMP WHERE bid_id = ?", [$f['users']['officer'], $f['competitorBid']]);
 $assert($bids->submittedCountForLot($lotId) === 0 && $bids->highestSubmittedForLot($lotId) === null, 'Rejected excluded from aggregates');
-$exec("UPDATE recycler_licenses SET license_status = 'VALID', expiry_date = CURRENT_DATE WHERE recycler_user_id = ?", [$user]);
+$exec($restoreExpiry, [$user]);
 $exec("UPDATE recycler_capabilities SET capability_status = 'APPROVED' WHERE recycler_user_id = ?", [$user]);
 $reject(fn () => $service->placeBid($user, $lotId, '200'), 'Withdrawn cannot be replaced');
 $assert($lots->findVisibleForRecycler($lotId, $user)['bid_status'] === 'WITHDRAWN', 'Withdrawn lot still visible');

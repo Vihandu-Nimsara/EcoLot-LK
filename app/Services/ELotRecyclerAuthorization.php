@@ -20,4 +20,33 @@ final class ELotRecyclerAuthorization
               AND (cap.can_handle_high_risk = 1 OR NOT (" . ELotSourceRisk::highSql() . "))
         )";
     }
+    /** The lot contract requires category and risk coverage, without selecting a specific activity. */
+    public static function hasMatchingScope(PDO $db, int $owner, int $category, bool $highRisk): bool
+    {
+        try {
+            (new RecyclerLicenseReviewService($db))->requireScope($owner, $category, null, (int) $highRisk, true);
+            return true;
+        } catch (PDOException $error) {
+            throw $error;
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
+    /** Cache identical scope checks only within a single listing read. */
+    public static function checkRows(PDO $db, int $owner, array $rows, string $flag): array
+    {
+        $checked = [];
+        foreach ($rows as &$row) {
+            if ($row[$flag]) {
+                $category = (int) $row['category_id'];
+                $risk = (int) $row['scope_high_risk'];
+                $row[$flag] = $checked[$category][$risk] ??= self::hasMatchingScope($db, $owner, $category, (bool) $risk);
+            }
+            unset($row['scope_high_risk']);
+        }
+        unset($row);
+        return $rows;
+    }
+
 }

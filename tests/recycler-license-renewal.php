@@ -93,7 +93,8 @@ try {
         $check($scopes===$q('SELECT * FROM recycler_license_scopes ORDER BY scope_id')->fetchAll(),'No automatic scope inheritance or rewrite');
         $check($snapshot===$q('SELECT * FROM recycler_bids ORDER BY bid_id')->fetchAll(),'Existing bids and awards untouched by approval');$check($handovers===$q('SELECT * FROM handover_records ORDER BY winning_bid_id')->fetchAll(),'Completed handover history preserved');
         $deny(fn()=>$scope->requireApprovedScope($owner,(int)$f['category'],['RECYCLING'],true),'New document lacks independent approved scope');
-
+        $check(!$lots->isEligible((int)$f['lot'],$owner),'Selected replacement lacks matching verified scope for the lot');
+        $deny(fn()=>$bids->updateBid($owner,$bid,'1200'),'Replacement without matching verified scope cannot revise bid');
 
         $login($admin,'ADMIN');$deny(fn()=>$service->review($owner,$admin,$request,'APPROVE','Replay'),'Repeated decision denied');
         $check($service->canReviewScope($owner),'Renewed document has separate scope review context');
@@ -102,9 +103,11 @@ try {
         $deny(fn()=>$scope->proposeScope($owner,$admin,$proposal),'Initial scope context still closed');
         $scope->proposeScope($owner,$admin,$proposal,true);$scopeId=(int)$q('SELECT MAX(scope_id) FROM recycler_license_scopes')->fetchColumn();
         $deny(fn()=>$scope->requireApprovedScope($owner,(int)$f['category'],['RECYCLING'],true),'Scope proposal alone grants nothing');
+        $check(!$lots->isEligible((int)$f['lot'],$owner),'Pending replacement scope does not restore lot eligibility');
         $deny(fn()=>$scope->reviewScope($owner,$scopeId,$admin,'VERIFIED','Inspected',false,true),'Explicit independent inspection required');
         $scope->reviewScope($owner,$scopeId,$admin,'VERIFIED','Exact new evidence inspected',true,true);
         $scope->requireApprovedScope($owner,(int)$f['category'],['RECYCLING'],true);$check(true,'Independent canonical scope supports current profile permissions');
+        $check($lots->isEligible((int)$f['lot'],$owner),'Verified matching replacement scope restores lot eligibility');
         $check($q('SELECT bid_amount FROM recycler_bids WHERE bid_id=?',[$bid])->fetchColumn()==='1100.00','Renewal and scope reviews preserve the historical bid amount');
         $login($owner);$deny(fn()=>$service->submit($owner,$input,$upload),'Already-recorded PDF cannot create a new version');
         $approved=$q('SELECT * FROM recycler_licenses WHERE license_id=?',[$licenseId])->fetch();

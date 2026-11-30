@@ -57,9 +57,17 @@ final class OfficerELot extends Model
         $lot=$this->query($this->select().' AND l.e_lot_id=:id',['owner'=>$officer,'other_owner'=>$officer,'id'=>$id])->fetch();
         if (!$lot) return null;
         $lot['items']=$this->sources($id);
-        $lot['bids']=$this->query("SELECT b.*, r.company_name, u.full_name AS recycler_name, (".$this->eligibilitySql().") AS eligible
+        $lot['bids']=$this->query("SELECT b.*, r.company_name, u.full_name AS recycler_name, (".$this->eligibilitySql().") AS eligible,
+            (".ELotSourceRisk::highSql().") AS scope_high_risk
             FROM recycler_bids b JOIN e_lots l ON l.e_lot_id=b.e_lot_id JOIN authorized_recyclers r ON r.user_id=b.recycler_user_id
             JOIN users u ON u.user_id=b.recycler_user_id WHERE b.e_lot_id=:id ORDER BY b.submitted_at,b.bid_id",['id'=>$id])->fetchAll();
+        foreach ($lot['bids'] as &$bid) {
+            $bid['eligible'] = $bid['eligible'] && ELotRecyclerAuthorization::hasMatchingScope(
+                $this->db, (int) $bid['recycler_user_id'], (int) $lot['category_id'], (bool) $bid['scope_high_risk']
+            );
+            unset($bid['scope_high_risk']);
+        }
+        unset($bid);
         $lot['handover']=$this->query("SELECT h.*, r.company_name, reviewer.full_name AS officer_name
             FROM handover_records h JOIN recycler_bids b ON b.bid_id=h.winning_bid_id
             JOIN authorized_recyclers r ON r.user_id=b.recycler_user_id
@@ -111,9 +119,13 @@ final class OfficerELot extends Model
     private function eligible(array $lot, int $recycler): bool
     {
         // Unlike bid submission, award eligibility must remain evaluable after the deadline.
-        return (bool)$this->query('SELECT '.$this->eligibilitySql().' FROM e_lots l
-            JOIN recycler_bids b ON b.e_lot_id=l.e_lot_id WHERE l.e_lot_id=:lot AND b.recycler_user_id=:recycler',
-            ['lot'=>$lot['e_lot_id'],'recycler'=>$recycler])->fetchColumn();
+        $row = $this->query('SELECT (' . ELotSourceRisk::highSql() . ') AS scope_high_risk FROM e_lots l
+            JOIN recycler_bids b ON b.e_lot_id = l.e_lot_id
+            WHERE l.e_lot_id = :lot AND b.recycler_user_id = :recycler AND ' . $this->eligibilitySql(),
+            ['lot' => $lot['e_lot_id'], 'recycler' => $recycler])->fetch();
+        return $row && ELotRecyclerAuthorization::hasMatchingScope(
+            $this->db, $recycler, (int) $lot['category_id'], (bool) $row['scope_high_risk']
+        );
     }
 
     public static function dateTime(string $value): string
