@@ -125,6 +125,8 @@ try {
     $check($row === ['full_name' => 'Updated <Collector>', 'email' => 'new@example.test', 'role' => 'COLLECTOR', 'mobile_number' => '94770000002'],
         'Edit preserves role and login identifier');
     $check(str_contains($http('admin', $path)[1], 'Updated &lt;Collector&gt;'), 'Updated staff name escaped');
+    $check((int) $db->query('SELECT auth_version FROM users WHERE user_id = 2')->fetchColumn() === 0
+        && $http('collector_a', '/collector/dashboard')[0] === 200, 'Ordinary staff edit preserves session version and access');
     $service = new AdminStaffService($db);
     $reject(fn () => $service->edit(2, 2, 'Unauthorized', ''), 'Service denies non-admin actor');
     $reject(fn () => $service->edit(1, 2, '', ''), 'Blank name denied');
@@ -193,6 +195,11 @@ try {
     $db->exec("UPDATE users SET role = 'PUBLIC_USER' WHERE user_id = 2");
     $db->exec("UPDATE users SET role = 'COLLECTOR' WHERE user_id = 2");
     $check($http('fresh', '/collector/dashboard')[0] === 302, 'Role change and restoration revoke the previous session');
+    $check($login('credential', 2) === 303, 'Current credential authenticates after role restoration');
+    $version = (int) $db->query('SELECT auth_version FROM users WHERE user_id = 2')->fetchColumn();
+    $execute('UPDATE users SET password_hash = ? WHERE user_id = 2', [password_hash(bin2hex(random_bytes(12)), PASSWORD_DEFAULT)]);
+    $check((int) $db->query('SELECT auth_version FROM users WHERE user_id = 2')->fetchColumn() === $version + 1
+        && $http('credential', '/collector/dashboard')[0] === 302, 'Credential replacement advances version and revokes session');
     Session::put('auth_user', ['id' => 1, 'role' => 'ADMIN']);
     Auth::revalidateSession($db);
     $check(!Auth::check(), 'Pre-upgrade session must authenticate again');

@@ -1008,7 +1008,8 @@ BEGIN
     END IF;
 END$$
 
-CREATE OR REPLACE TRIGGER `trg_users_auth_version_bu`
+DROP TRIGGER IF EXISTS `trg_users_auth_version_bu`$$
+CREATE TRIGGER `trg_users_auth_version_bu`
 BEFORE UPDATE ON `users`
 FOR EACH ROW
 BEGIN
