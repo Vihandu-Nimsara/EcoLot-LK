@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/support/StaffActivationDeliverySimulation.php';
 
 /** Disposable MariaDB integration test; never sends network SMS or changes ecolot_lk. */
 $root = dirname(__DIR__);

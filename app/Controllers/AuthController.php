@@ -137,6 +137,7 @@ class AuthController extends Controller
             'id' => (int) $user['user_id'],
             'name' => (string) $user['full_name'],
             'role' => $role,
+            'auth_version' => (string) $user['auth_version'],
         ]);
         Csrf::regenerate();
         $this->redirect($dashboardPath);

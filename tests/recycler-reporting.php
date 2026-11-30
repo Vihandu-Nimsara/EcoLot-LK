@@ -7,6 +7,7 @@ if (getenv('ECOLOT_BID_TEST') !== '1' || !str_starts_with((string) getenv('DB_DA
 }
 require __DIR__ . '/recycler-bids.php';
 require APP_ROOT . '/database/demo/recycler-bids-fixture.php';
+require __DIR__ . '/support/RecyclerLotFixture.php';
 
 // Capture controller-provided data and also render the real view/layout.
 final class ReportingTestController extends RecyclerController
@@ -59,14 +60,17 @@ try {
             $assert(str_contains($html, 'You have not placed any bids.') && str_contains($html, 'You have no awarded E-Lots.'), 'Reports empty states rendered');
         }
     }
+    $assert($data['winRate'] === 'N/A' && $data['awardedValue'] === '0.00', 'No decided bids yields N/A and no award value');
     [$data, $html] = $page('profile');
-    $assert(str_contains($html, 'Empty company') && str_contains($html, 'Not recorded') && (str_contains($html, 'No current valid licence') || str_contains($html, 'No current valid license')), 'Profile missing email/licence safe');
+    $assert(str_contains($html, 'Empty company') && str_contains($html, 'Not recorded') && str_contains($html, 'No licence has been submitted.'), 'Profile missing email/licence safe');
     $assert(!str_contains($html, 'data-recycler-dialog='), 'Profile has no fake mutation controls');
 
     $login($owner);
     // Give the competing owner distinct compliance/capabilities to expose scope errors.
-    $exec("UPDATE recycler_licenses SET expiry_date = '2028-02-01' WHERE recycler_user_id = ?", [$owner]);
-    $exec("UPDATE recycler_licenses SET expiry_date = '2029-03-01' WHERE recycler_user_id = ?", [$other]);
+    $expirySql = 'UPDATE recycler_licenses l JOIN recycler_license_scopes s ON s.license_id = l.license_id
+        SET l.expiry_date = ?, s.expiry_date = ? WHERE l.recycler_user_id = ?';
+    $exec($expirySql, ['2028-02-01', '2028-02-01', $owner]);
+    $exec($expirySql, ['2029-03-01', '2029-03-01', $other]);
     $exec("INSERT INTO waste_categories (category_name) VALUES (?)", [$f['tag'] . ' Private competitor category']);
     $privateCategory = (int) $db->lastInsertId();
     $exec("INSERT INTO recycler_capabilities (recycler_user_id, category_id, capability_status) VALUES (?, ?, 'PENDING')", [$other, $privateCategory]);
@@ -81,12 +85,17 @@ try {
         $exec("INSERT INTO e_lots (lot_code, created_by_collector_user_id, category_id, title, lot_status, verified_by_officer_user_id, verified_at, bidding_open_at, bidding_close_at)
             SELECT CONCAT(lot_code, ?), created_by_collector_user_id, category_id, title, lot_status, verified_by_officer_user_id, verified_at, bidding_open_at, bidding_close_at FROM e_lots WHERE e_lot_id = ?", ['-report-' . $i, $f['lot']]);
         $lotIds[$i] = (int) $db->lastInsertId();
+        addRecyclerLotSource($db, $f['lot'], $lotIds[$i]);
         $exec('INSERT INTO recycler_bids (e_lot_id, recycler_user_id, bid_amount) VALUES (?, ?, ?)', [$lotIds[$i], $owner, 200 + $i]);
         $bidIds[$i] = (int) $db->lastInsertId();
-        $exec('UPDATE recycler_bids SET bid_status = ?, submitted_at = ? WHERE bid_id = ?', [$status, sprintf('2026-09-%02d 10:00:00', $days[$i]), $bidIds[$i]]);
+        $reviewedAt = isset($reviewDays[$i]) ? sprintf('2026-09-%02d 12:00:00', $reviewDays[$i]) : null;
+        if ($status === 'REJECTED') {
+            $reviewedAt = sprintf('2026-09-%02d 12:00:00', $days[$i]);
+        }
+        $exec('UPDATE recycler_bids SET bid_status = ?, submitted_at = ?, reviewed_by_officer_user_id = ?, reviewed_at = ? WHERE bid_id = ?',
+            [$status, sprintf('2026-09-%02d 10:00:00', $days[$i]), $reviewedAt === null ? null : $f['users']['officer'], $reviewedAt, $bidIds[$i]]);
         if ($status === 'WINNING') {
             $awardIds[$i] = $bidIds[$i];
-            $exec('UPDATE recycler_bids SET reviewed_by_officer_user_id = ?, reviewed_at = ? WHERE bid_id = ?', [$f['users']['officer'], sprintf('2026-09-%02d 12:00:00', $reviewDays[$i]), $bidIds[$i]]);
             $exec("UPDATE e_lots SET lot_status = 'AWARDED' WHERE e_lot_id = ?", [$lotIds[$i]]);
         }
     }
@@ -102,6 +111,8 @@ try {
     foreach (['dashboard', 'reports'] as $method) {
         [$data, $html] = $page($method);
         foreach ($expected as $key => $count) $assert($data[$key] === $count, "$method owner-scoped $key");
+        $assert($data['handoverCounts'] === ['UNRECORDED' => 2, 'PENDING' => 1, 'SCHEDULED' => 1, 'COMPLETED' => 1, 'CANCELLED' => 1]
+            && array_sum($data['handoverCounts']) === $data['awardedCount'], "$method all five owner-scoped handover categories reconcile");
         $assert(array_map('intval', array_column($data['recentBids'], 'bid_id')) === $expectedBids, "$method recent bids newest first, tie-break and five-row limit");
         $assert(array_map('intval', array_column($data['recentAwards'], 'bid_id')) === $expectedAwards, "$method recent awards by review time, tie-break and five-row limit");
         $assert(!str_contains($html, $f['tag'] . ' competitor') && !str_contains($html, 'Private competitor category'), "$method competitor privacy");
@@ -127,6 +138,13 @@ try {
             $assert(!str_contains($html, '/recycler/awarded-e-lot/' . $f['lot'] . '"'), 'Competitor award link absent');
         }
     }
+    $assert($data['winRate'] === '85.7%' && $data['awardedValue'] === '1,233.00', 'Owner-only win rate and exact award value');
+    $_GET = ['period' => 'custom', 'from' => '2026-09-08', 'to' => '2026-09-08', 'owner' => (string) $other];
+    [$filtered, $filteredHtml] = $page('reports');
+    $assert($filtered['bidCount'] === 2 && $filtered['awardedCount'] === 2
+        && $filtered['awardedValue'] === '411.00' && $filtered['winRate'] === '100.0%', 'Date cohorts use inclusive dates and ignore forged owner');
+    $assert(!str_contains($filteredHtml, $f['tag'] . ' competitor'), 'Filtered report preserves owner privacy');
+    $_GET = [];
     [$data, $html] = $page('profile');
     $assert($data['profile']['company_name'] === 'Owner <Recovery>' && str_contains($html, 'Owner &lt;Recovery&gt;'), 'Profile real company escaped');
     $assert($data['profile']['mobile_number'] === $f['mobiles']['recycler'] && str_contains($html, '2028-02-01'), 'Profile real phone and owner compliance');

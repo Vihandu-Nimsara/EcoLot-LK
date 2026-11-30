@@ -32,8 +32,8 @@ $add = static function (string $name, bool $passed, string $detail) use (&$check
 // Deliberate blocking gates. Passing syntax/tests never enables live SMS.
 $required = [
     'app/Services/AdminApprovedStaffProvisioningService.php' => 'Provisioning service exists',
-    'app/Services/AtomicApprovedStaffProvisioningTest.php' => 'Atomic test seam exists',
-    'app/Services/StaffActivationSmsOutboxTest.php' => 'Encrypted test outbox exists',
+    'tests/support/AtomicApprovedStaffProvisioningTest.php' => 'Atomic test seam exists',
+    'tests/support/StaffActivationSmsOutboxTest.php' => 'Encrypted test outbox exists',
     'app/Services/StaffActivationSmsGateway.php' => 'SMS adapter exists',
     'app/Services/StaffFirstLoginActivationService.php' => 'Activation service exists',
     'app/Controllers/StaffActivationController.php' => 'Activation HTTP controller exists',

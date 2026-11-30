@@ -290,3 +290,42 @@
 .recycler-reports-page .workflow-table :is(th, td) { vertical-align: middle; overflow-wrap: anywhere; }
 .recycler-reports-page .workflow-table :is(th, td):nth-child(2) { width: 36%; }
 .recycler-reports-page .workflow-table td a { color: var(--recycler-green-800); font-weight: 600; }
+
+.recycler-reports-page .report-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .75rem;
+}
+
+.recycler-reports-page .report-filters label {
+    display: grid;
+    gap: .25rem;
+}
+
+.recycler-reports-page .report-filters :is(select, input, button) {
+    min-height: 2.25rem;
+    padding: .3rem .5rem;
+    font: inherit;
+}
+
+.recycler-reports-page .report-bars {
+    list-style: none;
+    padding: 0;
+}
+
+.recycler-reports-page .report-bars li {
+    display: grid;
+    grid-template-columns: minmax(5rem, 8rem) minmax(3rem, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+    margin-block: .35rem;
+}
+
+.recycler-reports-page meter {
+    width: 100%;
+}
+
+@media print {
+    .recycler-reports-page .report-controls { display: none; }
+}

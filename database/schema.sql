@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS `users` (
     `account_status` ENUM('PENDING', 'ACTIVE', 'SUSPENDED', 'DISABLED') NOT NULL DEFAULT 'PENDING',
     `mobile_verified_at` DATETIME NULL,
     `must_change_password` BOOLEAN NOT NULL DEFAULT FALSE,
+    `auth_version` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `created_by_admin_user_id` BIGINT UNSIGNED NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`user_id`),
@@ -1004,6 +1005,21 @@ FOR EACH ROW
 BEGIN
     IF (SELECT `role` FROM `users` WHERE `user_id` = NEW.`user_id`) <> 'RECYCLER' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Recycler profile requires a RECYCLER user';
+    END IF;
+END$$
+
+CREATE OR REPLACE TRIGGER `trg_users_auth_version_bu`
+BEFORE UPDATE ON `users`
+FOR EACH ROW
+BEGIN
+    IF NEW.`account_status` <> OLD.`account_status`
+       OR NEW.`role` <> OLD.`role`
+       OR NEW.`must_change_password` <> OLD.`must_change_password`
+       OR BINARY NEW.`password_hash` <> BINARY OLD.`password_hash`
+       OR (OLD.`mobile_verified_at` IS NOT NULL AND NEW.`mobile_verified_at` IS NULL) THEN
+        SET NEW.`auth_version` = OLD.`auth_version` + 1;
+    ELSE
+        SET NEW.`auth_version` = OLD.`auth_version`;
     END IF;
 END$$
 

@@ -105,15 +105,7 @@ final class OfficerELot extends Model
 
     private function eligibilitySql(): string
     {
-        return "EXISTS (SELECT 1 FROM users bidder JOIN authorized_recyclers recycler ON recycler.user_id=bidder.user_id
-            WHERE bidder.user_id=b.recycler_user_id AND bidder.role='RECYCLER' AND bidder.account_status='ACTIVE'
-            AND recycler.verification_status='VERIFIED'
-            AND EXISTS (SELECT 1 FROM recycler_licenses lic WHERE lic.recycler_user_id=bidder.user_id AND lic.license_status='VALID' AND lic.expiry_date>=CURRENT_DATE)
-            AND EXISTS (SELECT 1 FROM recycler_capabilities cap WHERE cap.recycler_user_id=bidder.user_id AND cap.category_id=l.category_id
-                AND cap.capability_status='APPROVED' AND (cap.can_handle_high_risk=1 OR NOT EXISTS (
-                    SELECT 1 FROM e_lot_items ei JOIN collection_record_items ci ON ci.record_item_id=ei.record_item_id
-                    JOIN request_items ri ON ri.request_item_id=ci.request_item_id
-                    WHERE ei.e_lot_id=l.e_lot_id AND (ci.actual_risk_level='HIGH' OR ri.applied_risk_level='HIGH')))))";
+        return ELotRecyclerAuthorization::sql('b.recycler_user_id');
     }
 
     private function eligible(array $lot, int $recycler): bool

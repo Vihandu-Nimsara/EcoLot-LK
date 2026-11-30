@@ -1,418 +1,107 @@
-.admin-reports-page {
-    width: 100%;
-    min-width: 0;
-}
-
-
-/* =========================================================
-   SYSTEM OVERVIEW
-========================================================= */
-
-.overview-grid {
+.reports-workspace {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px;
+    gap: 1rem;
 }
 
-
-.overview-card {
+.reports-page-header,
+.report-tabs,
+.report-filters {
     display: flex;
-    min-height: 112px;
-    align-items: center;
-    gap: 14px;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .75rem;
 }
 
-
-.overview-info {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 9px;
-}
-
-
-.overview-info span {
-    color: var(--admin-muted);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    line-height: 1.35;
-}
-
-
-.overview-info strong {
-    color: var(--admin-green-800);
-    font-family: "Exo 2", sans-serif;
-    font-size: clamp(1.625rem, 2.5vw, 1.875rem);
-    font-weight: 700;
-    line-height: 1;
-}
-
-
-/* =========================================================
-   OVERVIEW ICONS
-========================================================= */
-
-.overview-icon {
-    display: flex;
-    width: 50px;
-    height: 50px;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-
-    border-radius: 12px;
-
-    font-family:
-        "Apple Color Emoji",
-        "Segoe UI Emoji",
-        "Noto Color Emoji",
-        sans-serif;
-
-    font-size: 1.25rem;
-    line-height: 1;
-
-    user-select: none;
-}
-
-
-.overview-users {
-    background: #E0F2FE;
-}
-
-
-.overview-requests {
-    background: #EDE9FE;
-}
-
-
-.overview-completed {
-    background: #D1FAE5;
-}
-
-
-.overview-pickups {
-    background: #FEF3C7;
-}
-
-
-.overview-verified {
-    background: #ECFDF3;
-}
-
-
-.overview-elots {
-    background: #F1E5FA;
-}
-
-
-.overview-bids {
-    background: #FFEDD5;
-}
-
-
-.overview-winning {
-    background: #FCE7A3;
-}
-
-
-/* =========================================================
-   REPORT CARD HEADERS
-========================================================= */
-
-.report-card-header {
-    display: flex;
-    align-items: flex-end;
+.reports-page-header {
     justify-content: space-between;
-    gap: 20px;
 }
 
+.report-tabs a,
+.report-filters button,
+.print-report-btn {
+    padding: .55rem .85rem;
+    border: 1px solid var(--admin-border-soft, #cbd5e1);
+    border-radius: .5rem;
+    background: white;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+}
 
-/* =========================================================
-   TABLE BASE
-========================================================= */
+.report-tabs a[aria-current="page"],
+.report-filters button {
+    background: #175342;
+    color: white;
+}
+
+.report-filters label {
+    display: grid;
+    gap: .25rem;
+}
+
+.report-filters :is(input, select) {
+    width: 100%;
+    min-height: 2.25rem;
+    padding: .3rem .5rem;
+}
+
+.report-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: .75rem;
+    margin: 0;
+}
+
+.report-metrics div,
+.reports-workspace .report-card {
+    min-width: 0;
+    border: 1px solid var(--admin-border-soft, #dbe6e1);
+    border-radius: .75rem;
+    background: white;
+    padding: 1rem;
+}
+
+.report-metrics dd {
+    margin: .25rem 0 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+.report-bars {
+    padding: 0;
+    list-style: none;
+}
+
+.report-bars li {
+    display: grid;
+    grid-template-columns: minmax(5rem, 12rem) minmax(3rem, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+    margin-block: .35rem;
+}
+
+.report-bars meter {
+    width: 100%;
+}
+
+.report-table-wrapper {
+    overflow-x: auto;
+}
 
 .report-table {
-    table-layout: fixed;
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
 }
 
-
-.nowrap-cell {
-    white-space: nowrap;
+.report-table :is(th, td) {
+    padding: .65rem;
+    border-bottom: 1px solid var(--admin-border-soft, #dbe6e1);
 }
-
-
-/* =========================================================
-   TABLE MINIMUM WIDTHS
-========================================================= */
-
-.request-status-table,
-.monthly-table,
-.elot-status-table,
-.recycler-summary-table {
-    min-width: 560px;
-}
-
-
-.collected-category-table {
-    min-width: 720px;
-}
-
-
-.recent-bids-table {
-    min-width: 1000px;
-}
-
-
-.top-recyclers-table {
-    min-width: 850px;
-}
-
-
-.audit-table {
-    min-width: 1050px;
-}
-
-
-/* =========================================================
-   TWO-COLUMN REPORT TABLES
-========================================================= */
-
-.request-status-table :is(th, td):first-child,
-.monthly-table :is(th, td):first-child,
-.elot-status-table :is(th, td):first-child,
-.recycler-summary-table :is(th, td):first-child {
-    width: 45%;
-}
-
-
-.request-status-table :is(th, td):last-child,
-.monthly-table :is(th, td):last-child,
-.elot-status-table :is(th, td):last-child,
-.recycler-summary-table :is(th, td):last-child {
-    width: 55%;
-}
-
-
-/* =========================================================
-   COLLECTED CATEGORY TABLE
-========================================================= */
-
-.collected-category-table :is(th, td):nth-child(1) {
-    width: 40%;
-}
-
-
-.collected-category-table :is(th, td):nth-child(2),
-.collected-category-table :is(th, td):nth-child(3),
-.collected-category-table :is(th, td):nth-child(4) {
-    width: 20%;
-}
-
-
-/* =========================================================
-   RECENT BIDS TABLE
-========================================================= */
-
-.recent-bids-table :is(th, td):nth-child(1) {
-    width: 14%;
-}
-
-
-.recent-bids-table :is(th, td):nth-child(2) {
-    width: 20%;
-}
-
-
-.recent-bids-table :is(th, td):nth-child(3) {
-    width: 15%;
-}
-
-
-.recent-bids-table :is(th, td):nth-child(4) {
-    width: 13%;
-}
-
-
-.recent-bids-table :is(th, td):nth-child(5) {
-    width: 7%;
-    text-align: center;
-}
-
-
-.recent-bids-table :is(th, td):nth-child(6) {
-    width: 15%;
-}
-
-
-.recent-bids-table :is(th, td):nth-child(7) {
-    width: 16%;
-}
-
-
-/* =========================================================
-   TOP RECYCLERS TABLE
-========================================================= */
-
-.top-recyclers-table :is(th, td):nth-child(1) {
-    width: 30%;
-}
-
-
-.top-recyclers-table :is(th, td):nth-child(2) {
-    width: 18%;
-}
-
-
-.top-recyclers-table :is(th, td):nth-child(3),
-.top-recyclers-table :is(th, td):nth-child(4) {
-    width: 14%;
-}
-
-
-.top-recyclers-table :is(th, td):nth-child(5) {
-    width: 24%;
-}
-
-
-/* =========================================================
-   AUDIT LOG TABLE
-========================================================= */
-
-.audit-table :is(th, td):nth-child(1) {
-    width: 8%;
-}
-
-
-.audit-table :is(th, td):nth-child(2) {
-    width: 14%;
-}
-
-
-.audit-table :is(th, td):nth-child(3) {
-    width: 15%;
-}
-
-
-.audit-table :is(th, td):nth-child(4) {
-    width: 19%;
-}
-
-
-.audit-table :is(th, td):nth-child(5) {
-    width: 29%;
-}
-
-
-.audit-table :is(th, td):nth-child(6) {
-    width: 15%;
-}
-
-
-/* =========================================================
-   RESPONSIVE
-========================================================= */
-
-@media (max-width: 1100px) {
-
-    .overview-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-}
-
-
-@media (max-width: 700px) {
-
-    .reports-header-actions {
-        width: 100%;
-    }
-
-
-    .reports-header-actions > * {
-        flex: 1 1 calc(50% - 5px);
-    }
-
-
-    .overview-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-    }
-
-
-    .overview-card {
-        min-height: 100px;
-        gap: 12px;
-    }
-
-
-    .overview-icon {
-        width: 40px;
-        height: 40px;
-
-        border-radius: 11px;
-
-        font-size: 1.1rem;
-    }
-
-
-    .report-card {
-        margin-top: 20px;
-    }
-
-}
-
-
-@media (max-width: 480px) {
-
-    .overview-grid {
-        grid-template-columns: 1fr;
-    }
-
-
-    .reports-header-actions > * {
-        flex-basis: 100%;
-    }
-
-
-    .overview-card {
-        min-height: 92px;
-    }
-
-}
-
-
-/* =========================================================
-   PRINT
-========================================================= */
 
 @media print {
-
-    body.admin-app .sidebar,
-    body.admin-app .top-header,
-    body.admin-app .reports-header-actions {
-        display: none;
-    }
-
-
-    body.admin-app .page-content {
-        max-width: none;
-        padding: 0;
-    }
-
-
-    body.admin-app .admin-reports-page {
-        color: #000000;
-    }
-
-
-    body.admin-app :is(
-        .overview-section,
-        .report-card,
-        .overview-card,
-        .report-table-wrapper
-    ) {
-        box-shadow: none;
-        break-inside: avoid;
-    }
-
+    body.admin-app :is(.sidebar, .top-header, .report-controls) { display: none !important; }
+    body.admin-app .page-content { max-width: none; padding: 0; }
+    .report-table-wrapper { overflow: visible; }
+    .report-table { font-size: .72rem; overflow-wrap: anywhere; }
 }

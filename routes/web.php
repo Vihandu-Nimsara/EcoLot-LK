@@ -113,6 +113,8 @@ return static function (Router $router, array $app): void {
 
     $router->group('/admin', static function (Router $router): void {
         $router->get('/users', 'AdminController@Users');
+        $router->get('/staff/{id}', 'AdminStaffController@show');
+        $router->post('/staff/{id}', 'AdminStaffController@submit');
         $router->post('/staff-requests/{id}/review', 'AdminController@reviewStaffRequest');
         $router->post('/staff-requests/{id}/provision', 'AdminController@provisionStaffRequest');
         $router->get('/staff-requests/{id}/provision-readiness', 'AdminController@staffProvisionReadiness');

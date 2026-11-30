@@ -1458,3 +1458,18 @@
     }
 
 }
+
+.directory-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.directory-pagination a {
+    display: inline-block;
+    margin-inline-end: 8px;
+    padding: 7px 10px;
+}

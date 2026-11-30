@@ -5,6 +5,7 @@ if (getenv('ECOLOT_BID_TEST') !== '1' || !str_starts_with((string) getenv('DB_DA
 }
 require __DIR__ . '/recycler-bids.php';
 require APP_ROOT . '/database/demo/recycler-bids-fixture.php';
+require __DIR__ . '/support/RecyclerLotFixture.php';
 $db = Database::connection();
 $db->exec('SET timestamp = 1790244000');
 $db->beginTransaction();
@@ -87,11 +88,12 @@ foreach (['bid_id', 'submitted_at', 'e_lot_id', 'recycler_user_id', 'reviewed_at
 // Use a second lot for create eligibility checks, preserving every bid row.
 $exec("INSERT INTO e_lots (lot_code, created_by_collector_user_id, category_id, title, lot_status, verified_by_officer_user_id, verified_at, bidding_open_at, bidding_close_at) SELECT CONCAT(lot_code, '-2'), created_by_collector_user_id, category_id, title, lot_status, verified_by_officer_user_id, verified_at, bidding_open_at, bidding_close_at FROM e_lots WHERE e_lot_id = ?", [$lotId]);
 $emptyLot = (int) $db->lastInsertId();
+addRecyclerLotSource($db, $lotId, $emptyLot);
 $cases = [
     ["UPDATE e_lots SET lot_status = 'CANCELLED' WHERE e_lot_id IN (?, ?)", "UPDATE e_lots SET lot_status = 'OPEN_FOR_BIDDING' WHERE e_lot_id IN (?, ?)", [$lotId, $emptyLot], 'Closed lot status'],
     ["UPDATE users SET account_status = 'SUSPENDED' WHERE user_id = ?", "UPDATE users SET account_status = 'ACTIVE' WHERE user_id = ?", [$user], 'Inactive account'],
-    ["UPDATE authorized_recyclers SET verification_status = 'PENDING', verified_by_admin_user_id = NULL, verified_at = NULL WHERE user_id = ?", "UPDATE authorized_recyclers SET verification_status = 'VERIFIED', verified_by_admin_user_id = " . $f['users']['admin'] . ", verified_at = CURRENT_TIMESTAMP WHERE user_id = ?", [$user], 'Pending recycler'],
-    ["UPDATE authorized_recyclers SET verification_status = 'REJECTED' WHERE user_id = ?", "UPDATE authorized_recyclers SET verification_status = 'VERIFIED' WHERE user_id = ?", [$user], 'Rejected recycler'],
+    ["UPDATE authorized_recyclers SET verification_status = 'PENDING', reviewed_by_admin_user_id = NULL, reviewed_at = NULL WHERE user_id = ?", "UPDATE authorized_recyclers SET verification_status = 'VERIFIED', reviewed_by_admin_user_id = " . $f['users']['admin'] . ", reviewed_at = CURRENT_TIMESTAMP WHERE user_id = ?", [$user], 'Pending recycler'],
+    ["UPDATE authorized_recyclers SET verification_status = 'REJECTED', review_note = 'Fixture rejection' WHERE user_id = ?", "UPDATE authorized_recyclers SET verification_status = 'VERIFIED', review_note = NULL WHERE user_id = ?", [$user], 'Rejected recycler'],
     ["UPDATE recycler_licenses SET expiry_date = CURRENT_DATE - INTERVAL 1 DAY WHERE recycler_user_id = ?", "UPDATE recycler_licenses SET expiry_date = CURRENT_DATE WHERE recycler_user_id = ?", [$user], 'Expired licence'],
     ["UPDATE recycler_licenses SET license_status = 'REVOKED' WHERE recycler_user_id = ?", "UPDATE recycler_licenses SET license_status = 'VALID' WHERE recycler_user_id = ?", [$user], 'Invalid licence'],
     ["UPDATE recycler_capabilities SET capability_status = 'SUSPENDED' WHERE recycler_user_id = ?", "UPDATE recycler_capabilities SET capability_status = 'APPROVED' WHERE recycler_user_id = ?", [$user], 'Suspended capability'],
@@ -132,12 +134,11 @@ $assert(!str_contains($forms, 'data-recycler-dialog="edit-bid"'), 'Bid form bypa
 $exec('UPDATE recycler_capabilities SET can_handle_high_risk = 0 WHERE recycler_user_id = ?', [$user]);
 $reject(fn () => $service->updateBid($user, $bidId, '200'), 'High risk permission required');
 $assert(!$lots->findVisibleForRecycler($lotId, $user)['can_bid'], 'High risk action unavailable');
-$exec('UPDATE e_lot_items SET e_lot_id = ? WHERE e_lot_id = ?', [$emptyLot, $lotId]);
 $reject(fn () => $service->placeBid($user, $emptyLot, '200'), 'High risk create rejected');
-$exec('UPDATE e_lot_items SET e_lot_id = ? WHERE e_lot_id = ?', [$lotId, $emptyLot]);
 $exec('UPDATE recycler_capabilities SET can_handle_high_risk = 1 WHERE recycler_user_id = ?', [$user]);
 foreach (['WINNING', 'REJECTED', 'WITHDRAWN'] as $status) {
-    $exec('UPDATE recycler_bids SET bid_status = ? WHERE bid_id = ?', [$status, $bidId]);
+    $reviewer = $status === 'WITHDRAWN' ? null : $f['users']['officer'];
+    $exec('UPDATE recycler_bids SET bid_status = ?, reviewed_by_officer_user_id = ?, reviewed_at = IF(? IS NULL, NULL, CURRENT_TIMESTAMP) WHERE bid_id = ?', [$status, $reviewer, $reviewer, $bidId]);
     $reject(fn () => $service->updateBid($user, $bidId, '200'), $status . ' revision rejected');
     $reject(fn () => $service->withdrawBid($user, $bidId), $status . ' withdrawal rejected');
     $assertActions(false, false, $status);
@@ -152,19 +153,20 @@ $assert(Session::pullFlash('bid_success') !== null, 'Withdrawal success flash');
 $assert($bids->findOwnedBid($bidId, $user)['bid_status'] === 'WITHDRAWN', 'Withdrawal persists without eligibility');
 $assert(count($bids->listForRecycler($user)) === 1, 'Withdrawn row remains in history');
 $assert($bids->submittedCountForLot($lotId) === 1 && $bids->highestSubmittedForLot($lotId) === '1000.00', 'Withdrawn excluded from aggregates');
-$exec("UPDATE recycler_bids SET bid_status = 'REJECTED' WHERE bid_id = ?", [$f['competitorBid']]);
+$exec("UPDATE recycler_bids SET bid_status = 'REJECTED', reviewed_by_officer_user_id = ?, reviewed_at = CURRENT_TIMESTAMP WHERE bid_id = ?", [$f['users']['officer'], $f['competitorBid']]);
 $assert($bids->submittedCountForLot($lotId) === 0 && $bids->highestSubmittedForLot($lotId) === null, 'Rejected excluded from aggregates');
 $exec("UPDATE recycler_licenses SET license_status = 'VALID', expiry_date = CURRENT_DATE WHERE recycler_user_id = ?", [$user]);
 $exec("UPDATE recycler_capabilities SET capability_status = 'APPROVED' WHERE recycler_user_id = ?", [$user]);
 $reject(fn () => $service->placeBid($user, $lotId, '200'), 'Withdrawn cannot be replaced');
 $assert($lots->findVisibleForRecycler($lotId, $user)['bid_status'] === 'WITHDRAWN', 'Withdrawn lot still visible');
 // Render the actual pages, checking that private competitor fields never reach HTML.
+$exec('UPDATE authorized_recyclers SET company_name = ? WHERE user_id = ?', [$f['tag'] . ' <Recycler>', $user]);
 Session::put('auth_user', ['id' => $user, 'role' => 'RECYCLER', 'name' => '<Recycler>']);
 foreach (['eligibleELots', 'myBids', 'eLotDetails', 'dashboard'] as $method) {
     ob_start(); (new RecyclerController())->$method((string) $lotId); $html = ob_get_clean();
     $assert(!str_contains($html, $f['tag'] . ' competitor'), 'Competitor name absent from ' . $method);
     $assert(!str_contains($html, 'recycler_user_id'), 'Ownership fields absent from ' . $method);
-    $assert(str_contains($html, '&lt;Recycler&gt;'), 'Authenticated identity escaped on ' . $method);
+    $assert(str_contains($html, $f['tag'] . ' &lt;Recycler&gt;'), 'Authenticated company identity escaped on ' . $method);
 }
 $assert(!str_contains($html, 'DEMO-'), 'No demo bid records');
 ob_start(); (new RecyclerController())->eLotDetails((string) $lotId); $withdrawnHtml = ob_get_clean();
@@ -174,7 +176,9 @@ $reject(fn () => $service->withdrawBid($user, $bidId), 'No second withdrawal', '
 // Extra fresh lots cover first defaults, fractional creates, ties and highest withdrawal.
 $cloneLot = static function (string $suffix) use ($exec, $db, $emptyLot): int {
     $exec("INSERT INTO e_lots (lot_code, created_by_collector_user_id, category_id, title, lot_status, verified_by_officer_user_id, verified_at, bidding_open_at, bidding_close_at) SELECT CONCAT(lot_code, ?), created_by_collector_user_id, category_id, title, lot_status, verified_by_officer_user_id, verified_at, bidding_open_at, bidding_close_at FROM e_lots WHERE e_lot_id = ?", [$suffix, $emptyLot]);
-    return (int) $db->lastInsertId();
+    $lot = (int) $db->lastInsertId();
+    addRecyclerLotSource($db, $emptyLot, $lot);
+    return $lot;
 };
 $fresh = $cloneLot('-floor');
 ob_start(); (new RecyclerController())->eLotDetails((string) $fresh); $freshHtml = ob_get_clean();

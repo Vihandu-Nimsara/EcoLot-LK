@@ -37,7 +37,7 @@ This is an **at-most-once automatic attempt**, not a guaranteed-delivery mechani
 
 ```bash
 cd /opt/lampp/htdocs/EcoLot-LK
-/opt/lampp/bin/php -l app/Services/StaffActivationSmsOutboxTest.php
+/opt/lampp/bin/php -l tests/support/StaffActivationSmsOutboxTest.php
 /opt/lampp/bin/php -l tests/staff-activation-outbox.php
 /opt/lampp/bin/php tests/staff-activation-outbox.php
 git diff --check

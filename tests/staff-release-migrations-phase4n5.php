@@ -40,7 +40,7 @@ try {
     }
     // Refuse changed baseline helpers before connecting; do not load unreviewed SQL.
     $hashes = [
-        'database/schema.sql' => '5776afb9b740a5d3e082b67da15a6c180c6e6c01497375e6c0326229e300a842',
+        'database/schema.sql' => '3ea3413a2ea4c0980c0f55d54cda614ef45165e3e09edc4324e7343a338a1941',
         'tests/support/TestDatabase.php' => '0936c2ac8a92e0fa72e35cb127b283dad90d0fcf41f1d72d4238977660e9e405',
         'database/migrations/20261122_staff_account_requests.sql' => 'f491830dcb3d15239df4930caf5e4bdbd937a3c1e9f9fd64557d3bab29700d58'
     ];

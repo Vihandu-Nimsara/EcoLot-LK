@@ -9,7 +9,6 @@ $filters = is_array($listing['filters'] ?? null)
 $rows = is_array($listing['rows'] ?? null) ? $listing['rows'] : [];
 $page = max(1, (int) ($listing['page'] ?? 1));
 $pages = max(1, (int) ($listing['pages'] ?? 1));
-$previewUrl = $userUrl . '?view=requests&demo=1';
 $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): string {
     return $userUrl . '?' . http_build_query([
         'view' => 'requests',
@@ -26,7 +25,6 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
             <h2>Imported Account Requests</h2>
             <p>Imported Google Sheets requests. Appointment reviews are audited; account staging and SMS delivery are separate, guarded steps.</p>
         </div>
-        <a class="sar-secondary srl-preview-link" href="<?= $h($previewUrl) ?>">Open Interactive Demo</a>
     </div>
     <?php $reviewNotice = Session::pullFlash('staff_request_review_notice'); ?>
     <?php if (is_array($reviewNotice) && isset($reviewNotice['message'])): ?>
@@ -37,7 +35,6 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
         <div class="srl-message" role="status">
             <strong>Account requests database is not initialized.</strong>
             The migration has only been tested in a disposable database. No production migration or import has been run.
-            The original request simulation remains available using “Open Interactive Demo”.
         </div>
     <?php elseif ($state !== 'ready'): ?>
         <div class="srl-message srl-error" role="alert">
@@ -55,7 +52,6 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
             <div class="sar-panel-header">
                 <div>
                     <h2 id="srl-requests-heading">Account Requests</h2>
-                    <p>These are database records, not browser demo submissions.</p>
                 </div>
             </div>
             <form class="sar-controls srl-filters" method="get" action="<?= $h($userUrl) ?>">

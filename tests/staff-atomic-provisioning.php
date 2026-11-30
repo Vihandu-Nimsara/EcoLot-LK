@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/support/StaffActivationSmsOutboxTest.php';
+require_once __DIR__ . '/support/AtomicApprovedStaffProvisioningTest.php';
 
 /** Disposable MariaDB integration for Phase 4F. Never connects to actual ecolot_lk DB. */
 $root = dirname(__DIR__);

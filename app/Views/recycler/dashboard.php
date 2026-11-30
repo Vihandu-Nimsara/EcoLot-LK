@@ -73,6 +73,10 @@ if (empty($validLicenseExpiry)) {
     }
 }
 
+if (($handoverCounts['UNRECORDED'] ?? 0) > 0) {
+    $alerts[] = $handoverCounts['UNRECORDED'] . ' awarded E-Lot(s) have no recorded handover. Contact the Municipal Officer.';
+}
+
 if ($awaitingCount > 0) {
     $alerts[] = $awaitingCount .
         ' awarded E-Lot(s) are awaiting handover.';

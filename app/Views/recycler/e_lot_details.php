@@ -35,10 +35,10 @@ $canWithdraw = (bool) $lot['can_withdraw'] && $lot['bid_status'] === 'SUBMITTED'
 <div class="detail-item"><span class="detail-label">Total Quantity</span><strong class="detail-value"><?= (int) array_sum(array_column($items, 'actual_quantity')) ?></strong></div>
 <div class="detail-item"><span class="detail-label">Total Weight</span><strong class="detail-value"><?= number_format(array_sum(array_column($items, 'actual_weight_kg')), 3) ?> kg</strong></div>
 </div></section>
-<section class="workflow-card"><div class="workflow-section-header"><h2>Item Breakdown</h2><p>Risk reflects the assessment recorded when the pickup was requested.</p></div>
+<section class="workflow-card"><div class="workflow-section-header"><h2>Item Breakdown</h2><p>Bidding eligibility uses the higher of the request-time and collected risk for each item.</p></div>
 <?php if (!$items): ?><div class="empty-state">No item details recorded.</div><?php else: ?>
-<div class="bid-table-wrapper"><table class="bid-table items-table"><thead><tr><th>Item</th><th>Actual Quantity</th><th>Actual Weight (kg)</th><th>Actual Condition</th><th>Request-time Risk</th></tr></thead><tbody>
-<?php foreach ($items as $item): ?><tr><td data-label="Item"><?= $escape($item['item_name']) ?></td><td data-label="Actual Quantity"><?= (int) $item['actual_quantity'] ?></td><td data-label="Actual Weight (kg)"><?= $escape($item['actual_weight_kg']) ?></td><td data-label="Actual Condition"><?= $escape($item['actual_condition']) ?></td><td data-label="Request-time Risk"><?= $escape($item['applied_risk_level']) ?></td></tr><?php endforeach; ?>
+<div class="bid-table-wrapper"><table class="bid-table items-table"><thead><tr><th>Item</th><th>Actual Quantity</th><th>Actual Weight (kg)</th><th>Actual Condition</th><th>Request-time Risk</th><th>Collected Risk</th></tr></thead><tbody>
+<?php foreach ($items as $item): ?><tr><td data-label="Item"><?= $escape($item['item_name']) ?></td><td data-label="Actual Quantity"><?= (int) $item['actual_quantity'] ?></td><td data-label="Actual Weight (kg)"><?= $escape($item['actual_weight_kg']) ?></td><td data-label="Actual Condition"><?= $escape($item['actual_condition']) ?></td><td data-label="Request-time Risk"><?= $escape($item['applied_risk_level']) ?></td><td data-label="Collected Risk"><?= $escape($item['actual_risk_level'] ?? 'Not recorded') ?></td></tr><?php endforeach; ?>
 </tbody></table></div><?php endif; ?></section>
 <?php if ($canPlace || $canRevise || $canWithdraw): ?>
 <section class="workflow-card"><div class="workflow-section-header"><h2>Manage Your Bid</h2></div>

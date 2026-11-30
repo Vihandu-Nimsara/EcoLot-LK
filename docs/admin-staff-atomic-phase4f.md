@@ -10,7 +10,7 @@
 
 ```bash
 /opt/lampp/bin/php -l app/Services/AdminApprovedStaffProvisioningService.php
-/opt/lampp/bin/php -l app/Services/AtomicApprovedStaffProvisioningTest.php
+/opt/lampp/bin/php -l tests/support/AtomicApprovedStaffProvisioningTest.php
 /opt/lampp/bin/php -l tests/staff-atomic-provisioning.php
 /opt/lampp/bin/php tests/staff-atomic-provisioning.php
 /opt/lampp/bin/php tests/staff-account-requests-provisioning.php

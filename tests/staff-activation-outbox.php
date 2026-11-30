@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/support/StaffActivationSmsOutboxTest.php';
 
 /** TEST-ONLY MariaDB integration; no production DB, SMS, or network. */
 $root = dirname(__DIR__);

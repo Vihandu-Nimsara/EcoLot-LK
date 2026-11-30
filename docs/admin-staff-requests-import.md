@@ -1,8 +1,16 @@
-# EcoLot LK — Staff Account Requests: Backend Phase 1
+# EcoLot LK — Staff onboarding and request intake
 
 ## Scope and safety
 
-This package adds **request intake only**: database migration, CSV parser/importer and tests. It does **not** modify `users`, create staff accounts, send real SMS, connect to Google APIs, or change Municipal Officer routes/views.
+Open Admin → User Management → Account Requests to review persisted requests. The supported workflow is independent appointment verification, an audited approval or rejection, guarded atomic provisioning of a pending account and an encrypted outbox job, provider dispatch, and one-time password setup. Staff Management handles active staff contact edits and controlled deactivation separately. The login form exposes the application link when configured.
+
+- [Staff first-login security](admin-staff-activation-production-phase4j.md)
+- [Database installation and migration review](staff-release-migrations-phase4n5.md)
+- [Live provisioning](staff-live-provisioning-phase4n6b.md) and [worker configuration](staff-live-worker-phase4n6.md)
+- [Crash recovery](staff-crash-recovery-release.md), [reissue](staff-activation-reissue-phase4n1.md), and [reconciliation](staff-live-reconciliation-phase4n8.md)
+- [Disposable release validation and remaining live acceptance](staff-final-technical-validation-phase4n9.md)
+
+Use the canonical schema for a new environment. For an existing deployment, rehearse the reviewed Staff migrations and the session-revocation migration before deploying the matching application code. Leave all live flags off until the release owner has verified the environment and provider. Earlier phase documents record the implementation history.
 
 The importer defaults to **dry-run** and does not connect to a database. Database writes require BOTH `--write` and an explicit DB name beginning `ecolot_test_`. Production import remains disabled pending a verified end-to-end approval workflow.
 
@@ -49,12 +57,8 @@ The SQL in `database/migrations/20261122_staff_account_requests.sql` defines a n
 
 This command **cannot** write to `ecolot_lk` and refuses non-test names. Test with duplicate imports and invalid data before deployment. This package does not automatically create/drop test databases.
 
-## Next implementation stage (not included)
+## Disposable end-to-end acceptance
 
-1. Render real pending requests alongside the existing demo in Admin `/admin/users`, clearly separated until switching off demo mode.
-2. Add CSRF-protected Admin-only approve/reject endpoints with official appointment verification, audit trail and concurrency protection.
-3. Transactionally provision approved staff accounts; queue an expiring one-time activation code, rather than sending a reusable password through SMS.
-4. Use a secure SMS gateway/provider for outbox delivery; verify account ownership and enforce first-login password setup.
-5. Integrate Google Sheets via an authorized importer/API sync once production deployment and credentials are defined.
+Use a verified disposable MariaDB instance and exactly one fictional Google Forms CSV row. Run `bash tests/run-staff-release-validation.sh /path/to/fictional.csv` for the guarded release suite and `tests/admin-staff-lifecycle.php` for HTTP account management and session checks. Positive live delivery requires separate approval and operational acceptance.
 
 Personal data: keep actual Google Sheets CSV exports **outside the repository**, do not upload them to public GitHub, and restrict access to Admin-authorized personnel. Imported fields must be HTML-escaped when rendered.
