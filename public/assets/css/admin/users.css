@@ -297,3 +297,35 @@
     margin-top: 16px;
     padding: 16px;
 }
+
+.admin-app .staff-account-identity { margin-block: 20px; }
+.admin-app .staff-account-identity p { margin-block: 6px; }
+.admin-app .staff-account-form { max-width: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); align-items: end; }
+.admin-app .staff-account-form label { font-weight: 600; }
+.admin-app .staff-account-form input:not([type="checkbox"], [type="hidden"]) {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 8px 12px;
+    background: var(--admin-surface);
+    color: var(--admin-text);
+    border: 1px solid var(--admin-border);
+    border-radius: 9px;
+    font: inherit;
+}
+.admin-app .staff-account-form input:focus-visible { outline: 2px solid var(--admin-green-800); outline-offset: 2px; }
+.admin-app .staff-account-form button { grid-column: 1 / -1; justify-self: start; }
+.admin-app .staff-account-danger { border-inline-start: 3px solid var(--admin-danger); }
+.admin-app .staff-account-danger summary { color: var(--admin-danger); font-weight: 650; cursor: pointer; }
+.admin-app .staff-account-confirmation { align-self: center; }
+.admin-app .directory-filter-summary { margin: 0 0 12px; color: var(--admin-muted); font-size: .875rem; }
+.admin-app .users-page .srl-review-dialog { padding: 0 20px 20px; }
+.admin-app .users-page .srl-review-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    align-items: center;
+    background: var(--admin-surface);
+    padding: 14px 0;
+    border-bottom: 1px solid var(--admin-border);
+}

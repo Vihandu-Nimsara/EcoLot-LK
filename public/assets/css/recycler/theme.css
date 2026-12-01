@@ -752,3 +752,17 @@ html:has(> body.recycler-app) { scrollbar-gutter: stable; }
     }
     .recycler-app .row-actions { max-width: none; }
 }
+
+.recycler-app :is(.primary-workflow-btn, .secondary-workflow-btn, .danger-workflow-btn, .edit-btn, .btn-action) {
+    min-height: 42px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-weight: 650;
+}
+.recycler-app :is(.primary-workflow-btn, .secondary-workflow-btn, .danger-workflow-btn):disabled { opacity: .65; cursor: not-allowed; }
+.recycler-app .badge-closed { color: var(--recycler-text); background: #eef2ef; }
+.recycler-app .badge-winning { color: var(--recycler-green-800); background: var(--recycler-green-50); }
+.recycler-app .badge-pending { color: #92400E; background: #FEF3C7; }
+.recycler-app .badge-scheduled { color: #075985; background: #E0F2FE; }
+.recycler-app .workspace-neutral-action { color: var(--recycler-text); border-color: var(--recycler-border); }
+.recycler-app .workspace-neutral-action:hover { color: var(--recycler-text); background: #eef2ef; }

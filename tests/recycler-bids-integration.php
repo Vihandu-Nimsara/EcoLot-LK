@@ -185,7 +185,7 @@ $cloneLot = static function (string $suffix) use ($exec, $db, $emptyLot): int {
 };
 $fresh = $cloneLot('-floor');
 ob_start(); (new RecyclerController())->eLotDetails((string) $fresh); $freshHtml = ob_get_clean();
-$assert(str_contains($freshHtml, 'value="100.00"') && str_contains($freshHtml, 'Minimum bid: Rs. 100.00'), 'First form default');
+$assert(str_contains($freshHtml, 'value="100.00"') && str_contains($freshHtml, 'Minimum bid: LKR 100.00'), 'First form default');
 $freshBid = $service->placeBid($user, $fresh, '100.01');
 $assert($bids->findOwnedBid($freshBid, $user)['bid_amount'] === '100.01', 'Fractional create succeeds');
 $service->placeBid($other, $fresh, '100.01');

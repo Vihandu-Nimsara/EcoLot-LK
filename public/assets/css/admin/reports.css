@@ -105,3 +105,47 @@
     .report-table-wrapper { overflow: visible; }
     .report-table { font-size: .72rem; overflow-wrap: anywhere; }
 }
+
+.admin-app .reports-workspace { min-width: 0; }
+.admin-app .report-filters { background: var(--admin-surface); padding: 14px; border: 1px solid var(--admin-border); border-radius: 12px; }
+.admin-app .report-filters label { flex: 1 1 9rem; min-width: 0; font-size: .875rem; font-weight: 600; }
+.admin-app .report-filters :is(input, select) { box-sizing: border-box; min-height: 44px; border: 1px solid var(--admin-border); border-radius: 9px; padding: 8px 12px; background: var(--admin-background); color: var(--admin-text); font: inherit; }
+.admin-app .report-filters :is(input, select):focus-visible { outline: 2px solid var(--admin-green-800); outline-offset: 2px; }
+.admin-app .report-tabs { padding-block: 3px; }
+.admin-app .report-tabs a { min-height: 40px; display: inline-flex; align-items: center; }
+.admin-app .report-tabs a[aria-current="page"] { background: var(--admin-green-800); }
+.admin-app .report-metrics dd { color: var(--admin-green-800); }
+.admin-app .report-card h2 { margin-top: 0; }
+.admin-app .report-bars li { padding: 8px 0; border-bottom: 1px solid var(--admin-border-soft); }
+.admin-app .report-bars meter { height: 14px; }
+.admin-app .report-bars meter::-webkit-meter-bar { background: var(--admin-green-50); border: 0; }
+.admin-app .report-bars meter::-webkit-meter-optimum-value { background: var(--admin-green-600); }
+.admin-app .report-bars meter::-moz-meter-bar { background: var(--admin-green-600); }
+.admin-app .report-table th { color: var(--admin-green-800); background: var(--admin-green-50); }
+.admin-app .report-table :is(td,th) { vertical-align: top; word-break: normal; }
+.admin-app .recycler-register-table { min-width: 57rem; }
+.admin-app .recycler-register-table :is(th,td):first-child { white-space: nowrap; }
+.admin-app .recycler-register-table :is(th,td):nth-child(2) { min-width: 10rem; overflow-wrap: anywhere; }
+.admin-app .recycler-register-table :is(th,td):nth-child(6) { min-width: 10rem; }
+.admin-app .report-empty { background: var(--admin-background); padding: 14px; border-radius: 9px; color: var(--admin-muted); }
+
+@media print {
+    @page { margin: 12mm; }
+    body.admin-app:has(.reports-workspace) { color: #17211B; background: white; }
+    .admin-app:has(.reports-workspace) :is(.app-layout, .app-main, .main-content, .page-content) { display: block; width: auto; max-width: none; margin: 0; padding: 0; overflow: visible; }
+    .admin-app .reports-workspace { display: block; }
+    .admin-app .report-card { margin-block: 10pt; }
+    .admin-app .report-card h2 { break-after: avoid; }
+    .admin-app .report-table { min-width: 0; font-size: 8pt; }
+    .admin-app .report-table thead { display: table-header-group; }
+    .admin-app .report-table tr { break-inside: avoid; }
+    .admin-app .report-table :is(th, td) { min-width: 0; padding: 4pt; overflow-wrap: anywhere; }
+}
+.admin-app .report-section-title { margin: 4px 0; color: var(--admin-green-800); font-size: 1.125rem; }
+.admin-app .reports-workspace { grid-template-columns: minmax(0, 1fr); }
+@media print {
+    .admin-app .recycler-register-table :is(th, td):is(:first-child, :nth-child(2), :nth-child(6)) {
+        min-width: 0;
+        white-space: normal;
+    }
+}

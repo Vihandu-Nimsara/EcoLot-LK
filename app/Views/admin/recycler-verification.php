@@ -13,13 +13,13 @@ $url = $basePath . '/admin/recycler-verification';
                 <div class="filter-field"><label for="recycler-search">Search recyclers</label>
                     <input type="search" id="recycler-search" name="q" maxlength="120" value="<?= $e($filters['q']) ?>" placeholder="Company, contact or licence number"></div>
                 <div class="filter-field"><label for="recycler-state">Registration status</label>
-                    <select id="recycler-state" name="status"><option value="">All statuses</option>
+                    <select id="recycler-state" name="status" autocomplete="off"><option value="">All statuses</option>
                     <?php foreach ($states as $key => $caption): ?>
                         <option value="<?= $e($key) ?>" <?= $filters['status'] === $key ? 'selected' : '' ?>><?= $e($caption) ?></option>
                     <?php endforeach; ?>
                     </select>
                 </div>
-                <button class="action-btn secondary-btn-style" type="submit">Apply filters</button>
+                <button class="action-btn approve-btn" type="submit">Apply filters</button>
             </div>
         </form>
         <?php if ($listing === null): ?><p class="empty-state-card" role="alert">Unable to load Recycler applications.</p>

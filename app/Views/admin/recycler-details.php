@@ -19,7 +19,7 @@ $base=$basePath.'/admin/recycler-verification';
 </h1>
 <p>Review the application, documentary scope and requested handling permissions.</p>
 </div>
-        <div class="details-header-actions"><?php if ($recycler): ?><span class="status-badge <?= $badge($status) ?>"><?= $e($label($status)) ?></span><?php endif; ?><a class="header-action-btn" href="<?= $e($base) ?>">Back to Verification</a>
+        <div class="details-header-actions"><?php if ($recycler): ?><span class="status-badge <?= $badge($status) ?>">Registration: <?= $e($label($status)) ?></span><?php endif; ?><a class="header-action-btn" href="<?= $e($base) ?>">Back to Verification</a>
 </div>
     </div>
     <?php if (!$recycler): ?>
@@ -50,6 +50,13 @@ $base=$basePath.'/admin/recycler-verification';
 <p class="alert alert-error" role="alert"><?= $e($error) ?>
 </p><?php endif; ?>
 
+    <?php if ($status === 'VERIFIED'): ?>
+        <?php if (!$valid || !$unexpired || !$documentAvailable): ?>
+            <p class="verification-blocked-note">The registration was verified. A valid current licence and accessible PDF are required to bid.</p>
+        <?php elseif (!$scopeReady): ?>
+            <p class="verification-blocked-note">The registration was verified. Review current verified scope below. Bidding authorization is checked for each E-Lot.</p>
+        <?php endif; ?>
+    <?php endif; ?>
     <section class="details-card" aria-labelledby="company-heading">
 <div class="details-section-header">
 <h2 id="company-heading">Company information</h2>
@@ -357,7 +364,7 @@ $base=$basePath.'/admin/recycler-verification';
 </details>
 </div>
         <?php else: ?>
-<p><span class="status-badge <?= $badge($status) ?>"><?= $e($label($status)) ?></span>
+<p><span class="status-badge <?= $badge($status) ?>">Registration: <?= $e($label($status)) ?></span>
 </p>
 <p>Reviewed <?= $e($recycler['reviewed_at']??'Date not recorded') ?><?= isset($recycler['reviewed_by_admin_user_id'])?' by Administrator #'.(int)$recycler['reviewed_by_admin_user_id']:'' ?>.</p>
 <p><?= $e($recycler['review_note']??'No additional review note.') ?>

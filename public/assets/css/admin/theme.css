@@ -1473,3 +1473,34 @@
     margin-inline-end: 8px;
     padding: 7px 10px;
 }
+
+/* Keep action sizing and focus consistent across the Admin workspace. */
+.admin-app :is(.action-btn, .primary-action-btn, .table-action-btn, .header-action-btn, .sar-primary, .sar-secondary, .sar-table-btn, .srl-reject-btn, .srl-close, .print-report-btn) {
+    min-height: 42px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-weight: 650;
+}
+.admin-app :is(.workspace-neutral-action, .srl-close) {
+    color: var(--admin-text);
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+}
+.admin-app :is(.workspace-neutral-action, .srl-close):hover { background: var(--admin-background); }
+.admin-app :is(.action-btn, .table-action-btn, .header-action-btn, .primary-action-btn, .sar-primary, .sar-secondary, .srl-close, .print-report-btn, .report-tabs a):focus-visible {
+    outline: 2px solid var(--admin-green-800);
+    outline-offset: 3px;
+}
+.admin-app :is(.action-btn, .sar-primary, .sar-secondary):disabled { opacity: .65; cursor: not-allowed; }
+.admin-app :is(.users-page, .recycler-verification-page) .light-filter-controls {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    margin-left: 0;
+}
+.admin-app :is(.users-page, .recycler-verification-page) .light-filter-controls .filter-field { flex: 1 1 9rem; }
+.admin-app :is(.users-page, .recycler-verification-page) .light-filter-controls .filter-field:first-child { flex: 2 1 14rem; }
+.admin-app :is(.users-page, .recycler-verification-page) .light-filter .filter-field :is(input, select) { width: 100%; min-width: 0; }
+@media (max-width: 520px) {
+    .admin-app :is(.users-page, .recycler-verification-page) .light-filter-controls .filter-field { flex-basis: auto; }
+}
+.admin-app .status-neutral { color: var(--admin-text); background: var(--admin-background); }

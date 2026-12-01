@@ -100,8 +100,8 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
                                 <td><strong><?= $h($request['full_name']) ?></strong><small>Request #<?= (int) $request['request_id'] ?> · <?= $h($request['email']) ?></small></td>
                                 <td><?= $h($roleLabel) ?></td>
                                 <td><?= $h($request['organization_name']) ?></td>
-                                <td><span class="sar-status sar-<?= $h(strtolower($status)) ?>"><?= $h($status) ?></span></td>
-                                <td><span data-srl-account-status><?= $h($accountStatus) ?></span><small data-srl-sms-status>SMS: <?= $h(str_replace('_', ' ', $smsStatus)) ?></small></td>
+                                <td><span class="sar-status sar-<?= $h(strtolower($status)) ?>"><?= $h(ucfirst(strtolower($status))) ?></span></td>
+                                <td><span data-srl-account-status><?= $h($accountStatus) ?></span><small data-srl-sms-status>SMS: <?= $h($smsStatus === 'ACCEPTED' ? 'Accepted by provider' : ucfirst(strtolower(str_replace('_', ' ', $smsStatus)))) ?></small></td>
                                 <td>
                                     <button type="button" class="sar-table-btn" data-srl-open="<?= (int) $request['request_id'] ?>" aria-haspopup="dialog">Review Details</button>
                                     <dialog class="srl-review-dialog" data-srl-dialog="<?= (int) $request['request_id'] ?>" aria-label="Review staff request #<?= (int) $request['request_id'] ?>">
@@ -117,7 +117,8 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
                                             <dt>Requested Role</dt><dd><?= $h($roleLabel) ?></dd>
                                             <dt>Organization</dt><dd><?= $h($request['organization_name']) ?></dd>
                                             <dt>Employee / Appointment Reference</dt><dd><?= $h($request['employee_reference']) ?></dd>
-                                            <dt>Review status</dt><dd><?= $h($status) ?></dd>
+                                            <dt>Review status</dt><dd><span class="sar-status sar-<?= $h(strtolower($status)) ?>"><?= $h(ucfirst(strtolower($status))) ?></span></dd>
+                                            <dt>Account access</dt><dd><span class="sar-status"><?= $h($accountStatus) ?></span></dd>
                                             <dt>Review note</dt><dd><?= $h($request['review_note'] ?: 'Not reviewed') ?></dd>
                                         </dl>
                                         <?php if ($status === 'PENDING'): ?>
@@ -151,7 +152,7 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
                 <a class="sar-secondary" href="<?= $h(rtrim((string) $basePath, '/') . '/admin/staff-requests/' . (int) $request['request_id'] . '/activation-management') ?>">Activation Management</a>
             <?php else: ?>
                 <p>Readiness is informational only and cannot authorize provisioning. No SMS is sent by account staging.</p>
-                <button type="button" class="sar-secondary" data-srl-readiness-url="<?= $h(rtrim((string) $basePath, '/') . '/admin/staff-requests/' . (int) $request['request_id'] . '/provision-readiness') ?>">Check provisioning readiness</button>
+                <button type="button" class="sar-secondary" data-srl-readiness-url="<?= $h(rtrim((string) $basePath, '/') . '/admin/staff-requests/' . (int) $request['request_id'] . '/provision-readiness') ?>">Check account eligibility</button>
                 <div class="srl-readiness-result" data-srl-readiness-result aria-live="polite"></div>
                 <?php if (!empty($staffProvisionTestUiEnabled)): ?>
                     <form method="post" action="<?= $h($provisionUrl) ?>" class="srl-stage-test-form" data-srl-stage-form>

@@ -6,7 +6,7 @@ $statuses = ['SUBMITTED' => 'Submitted', 'WINNING' => 'Won', 'REJECTED' => 'Lost
     <div class="workflow-header"><div><h1>Reports &amp; Activity</h1><p>Review your bid activity and Municipal Officer-recorded awards and handovers.</p></div></div>
     <form method="get" action="<?= $escape($basePath . '/recycler/reports') ?>" class="report-filters report-controls">
         <?php require APP_ROOT . '/app/Views/common/report-period.php'; ?>
-        <button type="submit">Apply filters</button>
+        <button class="primary-workflow-btn" type="submit">Apply filters</button>
     </form>
     <?php if (!empty($reportError)): ?>
         <p role="alert"><?= $escape($reportError) ?></p>
@@ -16,7 +16,7 @@ $statuses = ['SUBMITTED' => 'Submitted', 'WINNING' => 'Won', 'REJECTED' => 'Lost
     <div class="report-grid">
         <?php foreach (['Total Bids' => $bidCount, 'Submitted Bids' => $submittedCount,
             'Won Bids' => $wonCount, 'Lost Bids' => $rejectedCount, 'Awarded E-Lots' => $awardedCount,
-            'Handed Over' => $handedCount, 'Withdrawn Bids' => $withdrawnCount, 'Awaiting Handover' => $awaitingCount] as $label => $count): ?>
+            'Completed handovers (recorded)' => $handedCount, 'Withdrawn Bids' => $withdrawnCount, 'Awaiting Handover' => $awaitingCount] as $label => $count): ?>
         <article class="summary-card"><span><?= $escape($label) ?></span><strong><?= (int) $count ?></strong></article>
         <?php endforeach; ?>
     </div>
@@ -37,15 +37,15 @@ $statuses = ['SUBMITTED' => 'Submitted', 'WINNING' => 'Won', 'REJECTED' => 'Lost
         <?php foreach ($recentBids as $bid): ?><tr>
             <td><?= $escape($bid['submitted_at']) ?></td>
             <td><a href="<?= $escape($basePath) ?>/recycler/e-lot/<?= (int) $bid['e_lot_id'] ?>"><?= $escape($bid['lot_code']) ?></a><span class="table-secondary-text"><?= $escape($bid['title']) ?></span></td>
-            <td>Rs. <?= $escape(ReportRange::decimal($bid['bid_amount'], 2)) ?></td>
+            <td>LKR <?= $escape(ReportRange::decimal($bid['bid_amount'], 2)) ?></td>
             <td><span class="badge badge-<?= strtolower($bid['bid_status']) ?>"><?= $statuses[$bid['bid_status']] ?></span></td>
         </tr><?php endforeach; ?></tbody></table></div><?php endif; ?>
         <div class="form-actions"><a class="secondary-workflow-btn" href="<?= $escape($basePath) ?>/recycler/my-bids">My Bid History</a></div>
     </section>
     <section class="workflow-card">
         <div class="workflow-section-header"><h2>Recent E-Lot Activity</h2><p>Your five most recent awards, ordered by award date, with current handover information. Awaiting handover counts include recorded pending and scheduled handovers.</p></div>
-        <dl>
-            <?php foreach (['UNRECORDED' => 'Unrecorded', 'PENDING' => 'Pending', 'SCHEDULED' => 'Scheduled',
+        <dl class="handover-summary">
+            <?php foreach (['UNRECORDED' => 'Not recorded', 'PENDING' => 'Pending', 'SCHEDULED' => 'Scheduled',
                 'COMPLETED' => 'Completed', 'CANCELLED' => 'Cancelled'] as $status => $label): ?>
                 <div><dt><?= $escape($label) ?></dt><dd><?= (int) $handoverCounts[$status] ?></dd></div>
             <?php endforeach; ?>

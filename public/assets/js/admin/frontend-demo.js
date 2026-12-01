@@ -83,8 +83,6 @@
         description.textContent = config.description;
         fields.innerHTML = config.fields;
         confirmButton.textContent = config.confirm;
-        confirmButton.classList.toggle("reject-btn", Boolean(config.danger));
-        confirmButton.classList.toggle("approve-btn", !config.danger);
         dialog.hidden = false;
         body.style.overflow = "hidden";
         document.querySelector(".app-layout")?.setAttribute("inert", "");

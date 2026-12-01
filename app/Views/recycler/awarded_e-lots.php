@@ -12,7 +12,7 @@
 <?php foreach ($awardedLots as $lot): ?>
 <tr data-awarded-row data-handover="<?= $escape($lot['handover_status'] ?? '') ?>" data-search="<?= $escape($lot['lot_code'] . ' ' . $lot['title'] . ' ' . $lot['category_name']) ?>">
 <td data-label="E-Lot"><strong class="table-primary-text"><?= $escape($lot['lot_code']) ?></strong><span class="table-secondary-text"><?= $escape($lot['title']) ?></span></td>
-<td data-label="Category"><?= $escape($lot['category_name']) ?></td><td data-label="Winning Bid">Rs. <?= number_format((float) $lot['bid_amount'], 2) ?></td>
+<td data-label="Category"><?= $escape($lot['category_name']) ?></td><td data-label="Winning Bid">LKR <?= number_format((float) $lot['bid_amount'], 2) ?></td>
 <td data-label="Lot Status"><span class="badge badge-<?= strtolower($lot['lot_status']) ?>"><?= $escape(ucwords(strtolower(str_replace('_', ' ', $lot['lot_status'])))) ?></span></td><td data-label="Handover"><span class="badge badge-<?= strtolower($lot['handover_status'] ?? 'unrecorded') ?>"><?= $escape(ucfirst(strtolower($lot['handover_status'] ?? 'Not recorded'))) ?></span></td>
 <td data-label="Action"><a class="btn-action primary-row-action" href="<?= $escape($basePath) ?>/recycler/awarded-e-lot/<?= (int) $lot['e_lot_id'] ?>">View Details</a></td>
 </tr><?php endforeach; ?></tbody></table></div><div class="filtered-empty-state" data-awarded-empty hidden>No awarded E-Lots match these filters.</div><?php endif; ?>

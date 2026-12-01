@@ -109,7 +109,7 @@ $licenseState = $license !== null && $license['license_status'] === 'VALID' && !
                     <label for="capability-risk">Requested high-risk handling</label><select id="capability-risk" name="requested_can_handle_high_risk"><option value="">Not applicable for deactivation</option><option value="0" <?= ($capabilityInput['requested_can_handle_high_risk']??'')==='0'?'selected':'' ?>>No</option><option value="1" <?= ($capabilityInput['requested_can_handle_high_risk']??'')==='1'?'selected':'' ?>>Yes — requires verified coverage</option></select>
                     <label for="capability-reason">Reason for change</label><textarea id="capability-reason" name="request_reason" minlength="5" maxlength="500" rows="2" required><?= $escape($capabilityInput['request_reason']??'') ?></textarea>
                     <p class="profile-help">Your current permissions stay unchanged until approval. Outstanding bids or handovers may prevent a reduction.</p>
-                    <div class="profile-edit-actions"><button class="primary-workflow-btn" type="submit">Submit capability request</button><a class="secondary-workflow-btn" href="<?= $escape($basePath) ?>/recycler/profile#profile-capabilities-heading">Cancel</a></div>
+                    <div class="profile-edit-actions"><button class="primary-workflow-btn" type="submit">Submit capability request</button><a class="secondary-workflow-btn workspace-neutral-action" href="<?= $escape($basePath) ?>/recycler/profile#profile-capabilities-heading">Cancel</a></div>
                 </form>
                 <?php else: ?><p><a class="secondary-workflow-btn" href="<?= $escape($basePath) ?>/recycler/profile?edit=capability#profile-capabilities-heading">Request Capability Change</a></p><?php endif; ?>
                 <?php endif; ?>
@@ -146,7 +146,7 @@ $licenseState = $license !== null && $license['license_status'] === 'VALID' && !
                         <label for="renewal-pdf">CEA licence PDF (maximum 5 MB)</label><input id="renewal-pdf" name="licence_pdf" type="file" accept="application/pdf,.pdf" required aria-describedby="renewal-help">
                         <label for="renewal-explanation">Explanation (optional)</label><textarea id="renewal-explanation" name="explanation" maxlength="500" rows="2"><?= $escape($renewalInput['explanation'] ?? '') ?></textarea>
                         <p class="profile-help" id="renewal-help">Your approved licence stays unchanged while this update is reviewed. Select the PDF again if validation fails.</p>
-                        <div class="profile-edit-actions"><button class="primary-workflow-btn" type="submit">Submit licence update</button><a class="secondary-workflow-btn" href="<?= $escape($basePath) ?>/recycler/profile#profile-licence-heading">Cancel</a></div>
+                        <div class="profile-edit-actions"><button class="primary-workflow-btn" type="submit">Submit licence update</button><a class="secondary-workflow-btn workspace-neutral-action" href="<?= $escape($basePath) ?>/recycler/profile#profile-licence-heading">Cancel</a></div>
                     </form>
                     <?php else: ?><p><a class="secondary-workflow-btn" href="<?= $escape($basePath) ?>/recycler/profile?edit=licence#profile-licence-heading">Update CEA Licence</a></p><?php endif; ?>
                 <?php endif; ?>

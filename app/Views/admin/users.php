@@ -49,22 +49,24 @@ $userUrl = rtrim((string) $basePath, '/') . '/admin/users';
             <div class="light-filter-controls">
                 <div class="filter-field"><label for="user-search">Search accounts</label>
                     <input id="user-search" name="q" type="search" maxlength="120" value="<?= $h($filters['q']) ?>" placeholder="Name, email or mobile number"></div>
-                <div class="filter-field"><label for="user-role">Role</label><select id="user-role" name="role">
-                    <option value="">All roles</option>
+                <div class="filter-field"><label for="user-role">Role</label><select id="user-role" name="role" autocomplete="off">
+                    <option value="" <?= $filters['role'] === '' ? 'selected' : '' ?>>All roles</option>
                     <?php foreach ($userListing['roles'] ?? [] as $value => $label): ?>
                         <option value="<?= $h($value) ?>" <?= $filters['role'] === $value ? 'selected' : '' ?>><?= $h($label) ?></option>
                     <?php endforeach; ?>
                 </select></div>
-                <div class="filter-field"><label for="user-status">Status</label><select id="user-status" name="status">
+                <div class="filter-field"><label for="user-status">Status</label><select id="user-status" name="status" autocomplete="off">
                     <option value="">All statuses</option>
                     <?php foreach (AdminUserDirectory::STATUSES as $value): ?>
                         <option value="<?= $h($value) ?>" <?= $filters['status'] === $value ? 'selected' : '' ?>><?= $h(ucfirst(strtolower($value))) ?></option>
                     <?php endforeach; ?>
                 </select></div>
-                <button class="table-action-btn" type="submit">Apply filters</button>
+                <button class="action-btn approve-btn" type="submit">Apply filters</button>
             </div>
         </form>
 
+        <p class="directory-filter-summary">Showing: <?= $h(($userListing['roles'][$filters['role']] ?? 'All roles') . ' · ' .
+            ($filters['status'] === '' ? 'All statuses' : ucfirst(strtolower($filters['status'])))) ?></p>
         <?php if ($userLoadError): ?>
             <div class="empty-state" role="alert">Unable to load users. Please try again.</div>
         <?php elseif ($visibleUsers === []): ?>
@@ -101,7 +103,9 @@ $userUrl = rtrim((string) $basePath, '/') . '/admin/users';
                             <td data-label="Role"><span class="staff-role-tag <?= $user['role'] === 'COLLECTOR' ? 'role-collector' : '' ?>"><?= $h($user['role_label']) ?></span></td>
                             <td data-label="Contact"><span class="table-primary-text"><?= $h($user['email']) ?></span><span class="table-secondary-text"><?= $h($user['phone']) ?></span></td>
                             <?php if ($mode === 'all'): ?><td data-label="Identifier"><?= $h($user['identifier']) ?></td><?php endif; ?>
-                            <td data-label="Status"><span class="user-status <?= $user['status'] !== 'ACTIVE' ? 'status-inactive' : '' ?>"><?= $h(ucfirst(strtolower((string) $user['status']))) ?></span></td>
+                            <td data-label="Status"><span class="status-badge <?= match ($user['status']) {
+                                'ACTIVE' => 'status-active', 'PENDING' => 'status-pending', default => 'status-neutral',
+                            } ?>"><?= $h(ucfirst(strtolower((string) $user['status']))) ?></span></td>
                             <td data-label="Actions"><div class="row-actions staff-actions">
                                 <?php if ($user['kind'] === 'staff'): ?>
                                     <button class="table-action-btn" type="button" data-admin-dialog="view-user" data-name="<?= $h($user['name']) ?>" data-email="<?= $h($user['email']) ?>" data-phone="<?= $h($user['phone']) ?>" data-role="<?= $h($user['role_label']) ?>" data-identifier="<?= $h($user['identifier']) ?>">View</button>

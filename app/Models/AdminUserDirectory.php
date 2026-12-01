@@ -56,12 +56,12 @@ final class AdminUserDirectory extends Model
         $users = [];
 
         foreach ($rows as $row) {
-            $role = (string) $row['role'];
+            $rowRole = (string) $row['role'];
             $id = (int) $row['user_id'];
 
-            $roleLabel = self::ROLES[$role] ?? $role;
+            $roleLabel = self::ROLES[$rowRole] ?? $rowRole;
 
-            $kind = match ($role) {
+            $kind = match ($rowRole) {
                 'ADMIN' => 'administrator',
                 'MUNICIPAL_OFFICER', 'COLLECTOR' => 'staff',
                 'RECYCLER' => 'recycler',
@@ -71,7 +71,7 @@ final class AdminUserDirectory extends Model
             $name = (string) $row['full_name'];
 
             if (
-                $role === 'RECYCLER'
+                $rowRole === 'RECYCLER'
                 && !empty($row['company_name'])
             ) {
                 $name = (string) $row['company_name'];
@@ -82,12 +82,12 @@ final class AdminUserDirectory extends Model
                 'name' => $name,
                 'email' => (string) ($row['email'] ?? ''),
                 'phone' => (string) $row['mobile_number'],
-                'role' => $role,
+                'role' => $rowRole,
                 'role_label' => $roleLabel,
                 'identifier' => 'User #' . $id,
                 'status' => (string) $row['account_status'],
                 'kind' => $kind,
-                'protected' => $role === 'ADMIN',
+                'protected' => $rowRole === 'ADMIN',
                 'recycler_id' => $row['recycler_user_id'] !== null
                     ? (int) $row['recycler_user_id']
                     : null,

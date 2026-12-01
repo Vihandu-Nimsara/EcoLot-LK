@@ -39,8 +39,11 @@ class RecyclerController extends Controller
     {
         Auth::requireRole('RECYCLER');
         $this->readPage(function (): void {
+            $userId = (int) Auth::id();
+            $lots = (new ELot())->eligibleForRecycler($userId);
             $this->view('recycler/eligible_e-lots', ['currentPage' => 'eligible-e-lots',
-                'lots' => (new ELot())->eligibleForRecycler((int) Auth::id())]);
+                'lots' => $lots,
+                'compliance' => $lots ? null : (new AuthorizedRecycler())->dashboardCompliance($userId)]);
         });
     }
 
@@ -53,7 +56,8 @@ class RecyclerController extends Controller
             $model = new ELot();
             $lot = $model->findVisibleForRecycler($lotId, (int) Auth::id());
             if (!$lot) { http_response_code(404); echo '404 E-Lot not found'; return; }
-            $this->view('recycler/e_lot_details', ['currentPage' => 'eligible-e-lots',
+            $this->view('recycler/e_lot_details', [
+                'currentPage' => ($_GET['from'] ?? '') === 'my-bids' && $lot['bid_id'] ? 'my-bids' : 'eligible-e-lots',
                 'lot' => $lot, 'suggestedAmount' => RecyclerBidService::suggestedAmount($lot['highest_amount']), 'items' => $model->itemDetails($lotId)]);
         });
     }
