@@ -21,126 +21,76 @@ function coordinate(mixed $value, int $limit, string $name): float
     return $number;
 }
 
-function googlePoint(array $point): array
+function straightLineMeters(array $from, array $to): float
 {
-    return ['latitude' => $point['lat'], 'longitude' => $point['lng']];
+    $latitudeChange = deg2rad($to['lat'] - $from['lat']);
+    $longitudeChange = deg2rad($to['lng'] - $from['lng']);
+    $a = sin($latitudeChange / 2) ** 2
+        + cos(deg2rad($from['lat'])) * cos(deg2rad($to['lat'])) * sin($longitudeChange / 2) ** 2;
+    return 6371008.8 * 2 * asin(sqrt(min(1.0, $a)));
 }
 
-function routeRequest(): array
+function shortestSampleLoop(): array
 {
+    $points = [COUNCIL, ...PICKUPS];
+    $matrix = array_map(
+        static fn (array $from): array => array_map(
+            static fn (array $to): float => straightLineMeters($from, $to),
+            $points
+        ),
+        $points
+    );
+    $route = shortestMatrixLoop($matrix);
     return [
-        'timeout' => '15s',
-        'considerRoadTraffic' => false,
-        'populatePolylines' => true,
-        'model' => [
-            'shipments' => array_map(static fn (array $pickup): array => [
-                'label' => $pickup['id'],
-                'pickups' => [['arrivalLocation' => googlePoint($pickup)]],
-            ], PICKUPS),
-            'vehicles' => [[
-                'label' => 'demo-vehicle',
-                'travelMode' => 'DRIVING',
-                'startLocation' => googlePoint(COUNCIL),
-                'endLocation' => googlePoint(COUNCIL),
-                'costPerKilometer' => 1.0,
-            ]],
-        ],
+        'order' => array_map(static fn (int $index): array => $points[$index], $route['order']),
+        'meters' => $route['meters'],
     ];
 }
 
-function acceptedRoute(array $response): array
+/** Index zero is the depot. Each matrix entry is directed. Null means no road connection. */
+function shortestMatrixLoop(array $matrix): array
 {
-    $routes = $response['routes'] ?? [];
-    if (($response['skippedShipments'] ?? []) !== [] || !is_array($routes) || count($routes) !== 1 || !is_array($routes[0] ?? null)) {
-        throw new RuntimeException('Google did not return one complete route. A pickup may be unreachable or skipped.');
+    $size = count($matrix);
+    if ($size < 2 || $size > count(PICKUPS) + 1 || !array_is_list($matrix)) {
+        throw new InvalidArgumentException('The demo supports one to four pickups and one depot.');
     }
-    $route = $routes[0];
-    $visits = $route['visits'] ?? [];
-    $transitions = $route['transitions'] ?? [];
-    if (($route['vehicleIndex'] ?? 0) !== 0 || ($route['vehicleLabel'] ?? '') !== 'demo-vehicle'
-        || !is_array($visits) || !array_is_list($visits) || count($visits) !== count(PICKUPS)
-        || !is_array($transitions) || !array_is_list($transitions) || count($transitions) !== count(PICKUPS) + 1) {
-        throw new RuntimeException('Google returned an unexpected vehicle, pickup count or number of route legs.');
+    foreach ($matrix as $row) {
+        if (!is_array($row) || !array_is_list($row) || count($row) !== $size) {
+            throw new InvalidArgumentException('The distance matrix must be square.');
+        }
+        foreach ($row as $meters) {
+            if ($meters !== null && ((!is_float($meters) && !is_int($meters))
+                || !is_finite($meters) || $meters < 0)) {
+                throw new InvalidArgumentException('Expected non-negative distances in meters or null.');
+            }
+        }
     }
 
-    $order = [];
-    foreach ($visits as $visit) {
-        if (!is_array($visit)) {
-            throw new RuntimeException('Google returned an unreadable pickup.');
-        }
-        // Protobuf JSON can omit a zero-valued shipment or visit-request index.
-        $index = $visit['shipmentIndex'] ?? 0;
-        if (!is_int($index) || !isset(PICKUPS[$index]) || isset($order[$index])
-            || ($visit['shipmentLabel'] ?? '') !== PICKUPS[$index]['id']
-            || ($visit['isPickup'] ?? false) !== true || ($visit['visitRequestIndex'] ?? 0) !== 0) {
-            throw new RuntimeException('Google returned a duplicate, unexpected or invalid pickup.');
-        }
-        $order[$index] = PICKUPS[$index];
+    $best = ['order' => [], 'meters' => INF];
+    searchLoops($matrix, 0, range(1, $size - 1), [], 0.0, $best);
+    if ($best['order'] === []) {
+        throw new RuntimeException('No complete loop can visit all pickups and return to the council.');
     }
-
-    $meters = $route['metrics']['travelDistanceMeters'] ?? null;
-    $duration = $route['metrics']['travelDuration'] ?? '';
-    $polyline = $route['routePolyline']['points'] ?? '';
-    if (!is_int($meters) || $meters <= 0 || !is_string($duration)
-        || !preg_match('/^([0-9]+(?:\.[0-9]{1,9})?)s$/D', $duration, $match)
-        || (float) $match[1] <= 0 || !is_string($polyline) || $polyline === '') {
-        throw new RuntimeException('Google did not return usable route distance, driving duration and geometry.');
-    }
-    return [
-        'order' => array_values($order),
-        'meters' => $meters,
-        'seconds' => (float) $match[1],
-        'polyline' => $polyline,
-    ];
+    return $best;
 }
 
-function optimizeRoute(): array
+function searchLoops(array $matrix, int $current, array $remaining, array $order, float $meters, array &$best): void
 {
-    if (getenv('POC_ENABLE_OPTIMIZER') !== '1') {
-        throw new RuntimeException('Live optimization is disabled. Enable it only after approval.');
-    }
-    $project = getenv('GOOGLE_CLOUD_PROJECT') ?: '';
-    $token = getenv('GOOGLE_OAUTH_ACCESS_TOKEN') ?: '';
-    if (!preg_match('/^(?:[a-z][a-z0-9-]{4,28}[a-z0-9]|[0-9]+)$/D', $project)
-        || $token === '' || preg_match('/\s/', $token)) {
-        throw new RuntimeException('Set the Google Cloud project and a current OAuth access token, then restart the local server.');
-    }
-    if (!extension_loaded('curl')) {
-        throw new RuntimeException('Enable the PHP cURL extension.');
+    if ($remaining === []) {
+        $returnMeters = $matrix[$current][0];
+        if ($returnMeters !== null && $meters + $returnMeters < $best['meters']) {
+            $best = ['order' => $order, 'meters' => $meters + $returnMeters];
+        }
+        return;
     }
 
-    $curl = curl_init("https://routeoptimization.googleapis.com/v1/projects/{$project}:optimizeTours");
-    curl_setopt_array($curl, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT => 25,
-        CURLOPT_HTTPHEADER => [
-            'Content-Type: application/json',
-            'Authorization: Bearer ' . $token,
-            'X-Goog-User-Project: ' . $project,
-        ],
-        CURLOPT_POSTFIELDS => json_encode(routeRequest(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION),
-    ]);
-    $body = curl_exec($curl);
-    $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-    if ($body === false) {
-        throw new RuntimeException(curl_errno($curl) === CURLE_OPERATION_TIMEDOUT
-            ? 'Google timed out. You can retry.'
-            : 'Could not connect to Google. Check the network and retry.');
+    foreach ($remaining as $index => $next) {
+        $leg = $matrix[$current][$next];
+        if ($leg === null) {
+            continue;
+        }
+        $unvisited = $remaining;
+        unset($unvisited[$index]);
+        searchLoops($matrix, $next, $unvisited, [...$order, $next], $meters + $leg, $best);
     }
-    if ($status !== 200) {
-        throw new RuntimeException(match ($status) {
-            401 => 'Google rejected the OAuth token. Refresh it and restart PHP.',
-            403 => 'Google denied access. Check IAM, project billing and API enablement.',
-            429 => 'Google quota was exceeded. Wait before retrying and check the project quota.',
-            400 => 'Google rejected the sample request. Check the project and route inputs.',
-            default => "Google returned HTTP {$status}. Try again later.",
-        });
-    }
-    $response = json_decode($body, true);
-    if (!is_array($response)) {
-        throw new RuntimeException('Google returned an unreadable response.');
-    }
-    return acceptedRoute($response);
 }

@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 require dirname(__DIR__) . '/route.php';
+require dirname(__DIR__) . '/google-roads.php';
+require dirname(__DIR__) . '/google-address.php';
+
+$demoKey = trim(getenv('GOOGLE_MAPS_DEMO_KEY') ?: '');
+$roadMode = $demoKey !== '';
 
 session_name('ecolot_maps_poc');
 session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Strict', 'use_strict_mode' => true]);
@@ -16,11 +21,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Session check failed. Reload the page and try again.');
         }
         $result = match ($_POST['action'] ?? '') {
+            'address' => lookupAddress($_POST['address'] ?? null, $demoKey),
             'confirm' => [
                 'lat' => coordinate($_POST['lat'] ?? null, 90, 'latitude'),
                 'lng' => coordinate($_POST['lng'] ?? null, 180, 'longitude'),
             ],
-            'optimize' => optimizeRoute(),
+            'optimize' => $roadMode ? googleRoadLoop($demoKey) : shortestSampleLoop(),
             default => throw new InvalidArgumentException('Unknown action.'),
         };
         echo json_encode($result, JSON_THROW_ON_ERROR);
@@ -38,8 +44,7 @@ function escape(string $value): string
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
 
-$mapKey = getenv('POC_ENABLE_MAP') === '1' ? (getenv('GOOGLE_MAPS_BROWSER_KEY') ?: '') : '';
-$optimizeEnabled = getenv('POC_ENABLE_OPTIMIZER') === '1';
+$mapKey = getenv('POC_ENABLE_MAP') === '1' ? ($demoKey ?: (getenv('GOOGLE_MAPS_BROWSER_KEY') ?: '')) : '';
 $client = json_encode(['council' => COUNCIL, 'pickups' => PICKUPS, 'csrf' => $_SESSION['csrf']],
     JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 ?>
@@ -49,51 +54,75 @@ $client = json_encode(['council' => COUNCIL, 'pickups' => PICKUPS, 'csrf' => $_S
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EcoLot LK Maps Proof of Concept</title>
-<style>
-body { font: 1rem/1.5 system-ui, sans-serif; max-width: 62rem; margin: 2rem auto; padding: 0 1rem; color: #172923; }
-section { margin-block: 2rem; }
-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
-label { display: grid; gap: .25rem; }
-button, input { font: inherit; padding: .45rem; }
-.map { height: min(55vh, 24rem); margin-block: 1rem; border: 1px solid #ccd5ce; border-radius: .5rem; }
-a { color: #145d4c; }
-</style>
+<link rel="stylesheet" href="poc.css">
 </head>
 <body>
-<h1>EcoLot LK Maps Proof of Concept</h1>
-<p id="map-status" role="status"><?= $mapKey === '' ? 'Google Maps is disabled. Coordinate validation works offline.' : 'Loading Google Maps…' ?></p>
-<section>
-<h2>Pickup location confirmation</h2>
-<p>Enter independently obtained coordinates or use your location while at the pickup point.</p>
-<form id="location-form">
-    <label>Latitude <input id="lat" name="lat" type="number" step="any" min="-90" max="90" required></label>
-    <label>Longitude <input id="lng" name="lng" type="number" step="any" min="-180" max="180" required></label>
-    <button id="geolocate" type="button">Use My Location</button>
-    <button type="submit">Confirm Pickup Location</button>
-</form>
-<p id="location-status" role="status"></p>
-<div class="map" id="location-map" aria-label="Pickup location map" <?= $mapKey === '' ? 'hidden' : '' ?>></div>
+<header class="topbar">
+    <a class="brand" href="#route"><span class="brand-mark" aria-hidden="true">E</span> EcoLot <small>LK</small></a>
+    <nav aria-label="Demo sections">
+        <a href="#route">Collection route</a>
+        <a href="#pickup">Pickup location</a>
+    </nav>
+</header>
+<main>
+<h1>Collection route planner</h1>
+<p class="subtitle">Plan a collection round in Colombo and confirm pickup locations.</p>
+<p class="status map-status" id="map-status" role="status"><?= $mapKey === '' ? 'Map display is off. Route planning and coordinate confirmation are available.' : 'Loading Google Maps…' ?></p>
+
+<section id="route" class="workspace route-workspace" aria-labelledby="route-title" <?= $mapKey === '' ? 'data-map-disabled' : '' ?>>
+    <div class="panel">
+        <h2 id="route-title">Colombo collection</h2>
+        <p class="subtitle">4 pickups · Starts and ends at Town Hall</p>
+        <div class="depot"><span aria-hidden="true">◆</span><div><small>Start and return</small><strong>Colombo Town Hall</strong></div></div>
+        <div id="original-order">
+            <h3>Pickup list</h3>
+            <ol class="stops">
+            <?php foreach (PICKUPS as $pickup): ?>
+                <li><?= escape($pickup['name']) ?></li>
+            <?php endforeach; ?>
+            </ol>
+        </div>
+        <div id="route-result" hidden>
+            <p class="route-metrics" id="route-metrics"></p>
+            <h3>Optimized pickup order</h3>
+            <ol class="stops" id="optimized-order"></ol>
+            <p id="return-navigation"></p>
+        </div>
+        <button type="button" class="primary full" id="optimize">Optimize Sample Route</button>
+        <p class="status" id="route-status" role="status"><?= $roadMode ? 'Uses Google Maps driving distances for 20 directed legs.' : 'Offline mode uses straight-line distances.' ?></p>
+    </div>
+    <div class="map-frame" <?= $mapKey === '' ? 'hidden' : '' ?>>
+        <div class="map" id="route-map" aria-label="Council and pickup route map"></div>
+    </div>
 </section>
-<section>
-<h2>Closed-loop route optimization</h2>
-<p>One sample collector and vehicle. Start and return at Colombo Town Hall. Pickup points are public landmarks.</p>
-<h3>Original pickup order</h3>
-<ol>
-<?php foreach (PICKUPS as $pickup): ?>
-    <li><?= escape($pickup['name']) ?></li>
-<?php endforeach; ?>
-</ol>
-<button type="button" id="optimize" <?= $optimizeEnabled ? '' : 'disabled' ?>>Optimize Sample Route</button>
-<p id="route-status" role="status"><?= $optimizeEnabled ? 'Each optimization attempt calls Google and may incur charges.' : 'Live optimization is disabled until approved.' ?></p>
-<div class="map" id="route-map" aria-label="Council and pickup route map" <?= $mapKey === '' ? 'hidden' : '' ?>></div>
-<div id="route-result" hidden>
-    <p id="route-metrics"></p>
-    <p>Route data from Google Maps</p>
-    <h3>Optimized pickup order</h3>
-    <ol id="optimized-order"></ol>
-    <p id="return-navigation"></p>
-</div>
+
+<section id="pickup" class="workspace" aria-labelledby="pickup-title" <?= $mapKey === '' ? 'data-map-disabled' : '' ?>>
+    <div class="panel">
+        <h2 id="pickup-title">Confirm a pickup location</h2>
+        <p class="subtitle">Tap the pickup entrance on the map, then drag the pin to adjust it. Use My Location when you’re at the gate.</p>
+        <?php if ($demoKey !== ''): ?>
+        <form id="address-form">
+            <label>Street address <input name="address" required minlength="5" maxlength="500" placeholder="Town Hall, Colombo 00700, Sri Lanka"></label>
+            <button type="submit" class="secondary full">Find Address</button>
+        </form>
+        <p class="hint">Use a public address in this demo. Address lookup sends your entry to Google Maps.</p>
+        <p class="status" id="address-status" role="status"></p>
+        <?php endif; ?>
+        <form id="location-form">
+            <button id="geolocate" class="secondary full" type="button">◎ &nbsp; Use My Location</button>
+            <div class="coordinate-fields">
+                <label>Latitude <input id="lat" name="lat" type="number" step="any" min="-90" max="90" required></label>
+                <label>Longitude <input id="lng" name="lng" type="number" step="any" min="-180" max="180" required></label>
+            </div>
+            <button type="submit" class="primary full">Confirm Pickup Location</button>
+        </form>
+        <p class="status" id="location-status" role="status"></p>
+    </div>
+    <div class="map-frame" <?= $mapKey === '' ? 'hidden' : '' ?>>
+        <div class="map" id="location-map" aria-label="Pickup location map"></div>
+    </div>
 </section>
+</main>
 <script type="application/json" id="poc-config"><?= $client ?></script>
 <script src="poc.js"></script>
 <?php if ($mapKey !== ''): ?>

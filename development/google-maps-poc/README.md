@@ -1,57 +1,40 @@
-# EcoLot LK Google Maps proof of concept
+# EcoLot LK local route optimization demo
 
-This standalone demo uses PHP 8.1+ with cURL, a browser, and no database. Serve only its `public` directory on localhost. Both Google features are disabled by default.
+The PHP demo compares all 24 pickup orders for four fixed public landmarks in Colombo. It selects the shortest straight-line loop from Colombo Town Hall and back. The displayed length is a geographic estimate. Google Maps navigation links open driving directions for each chosen stop and the return to the council.
 
-## Run offline
+## Run locally
 
 From the EcoLot repository root:
 
 ```sh
 php development/google-maps-poc/check.php
-POC_ENABLE_MAP=0 POC_ENABLE_OPTIMIZER=0 php -S localhost:8080 -t development/google-maps-poc/public
+POC_ENABLE_MAP=0 php -S localhost:8080 -t development/google-maps-poc/public
 ```
 
-Open [the local demo](http://localhost:8080/). Enter `6.91585` and `79.8637861`, then confirm. Change a coordinate and verify the confirmation clears. Try latitude 91 and verify the form rejects it. Use **Use My Location** to exercise the browser's permission prompt. Manual entry remains available if access is denied. The browser's actual location is sent to the loopback PHP server for validation only. The route request uses four fixed public landmark points.
+Open [the local demo](http://localhost:8080/) and select **Optimize Sample Route**. The ordered list, distance estimate and navigation links work with Google Cloud billing closed. The location form accepts manual coordinates or coordinates from the browser's location permission prompt. It validates the submitted point in PHP.
 
-The offline script tests server coordinate validation, request construction, valid fixture parsing and invalid-response rejection. Synthetic results never appear in the demo interface.
+## Google Maps road-distance demo without billing
 
-## Configure Google Cloud after approval
+Sign in with a personal Google account, select **Get a Demo Key**, and accept the demo terms. Use the no-billing demo project. [Google Maps Demo Key](https://developers.google.com/maps/demo-key)
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/). Use the project selector to create or select a dedicated EcoLot development project. Record the **project ID**.
-2. Open **Billing**, select the project, and link the approved billing account.
-3. In **APIs & Services → Library**, enable **Maps JavaScript API** and **Route Optimization API**. The demo uses Google's test map ID for markers. External Google Maps directions links require no additional API. [Maps setup](https://developers.google.com/maps/documentation/javascript/cloud-setup) · [Route Optimization setup](https://developers.google.com/maps/documentation/route-optimization/cloud-setup)
-4. In **APIs & Services → Credentials → Create credentials → API key**, edit the key. Under **Application restrictions**, select **Websites** and add `http://localhost:8080/*`. Under **API restrictions**, select **Restrict key** and choose only **Maps JavaScript API**. Save. Open the demo using the same hostname and port. [Key restrictions](https://developers.google.com/maps/api-security-best-practices)
-5. In **IAM & Admin → IAM**, grant the Google identity running the demo **Route Optimization Viewer** (`roles/routeoptimization.viewer`), which supports synchronous OptimizeTours. Grant **Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`) on the quota project if the identity does not already have `serviceusage.services.use`. Install or use the official Google Cloud CLI and sign in with Application Default Credentials as that identity. The CLI command below issues a short-lived token with the Cloud Platform scope. The PHP request sends that token as a bearer credential and sets `X-Goog-User-Project`. [OAuth and IAM setup](https://developers.google.com/maps/documentation/route-optimization/cloud-setup) · [ADC quota permissions](https://cloud.google.com/docs/quotas/set-quota-project)
-6. In **Google Maps Platform → Quotas**, select each enabled API and review its effective limits. Where editable, use conservative demo quotas, such as five optimization requests per minute. In **Billing → Budgets & alerts**, create a budget scoped to this project and set email thresholds. Budget alerts do not automatically stop usage. Four shipments are submitted per button click, including a deliberate retry. Each map instance is a separate map load. [Optimization usage](https://developers.google.com/maps/documentation/route-optimization/usage-and-billing) · [Budget alerts](https://cloud.google.com/billing/docs/how-to/budgets)
+In macOS Terminal from the repository root, stop any previous PHP server and start this one. Paste the demo key at the hidden prompt.
 
-## Run the approved live test
-
-Use `env.example` as a reference. Keep the real key and access token local. Stop the offline PHP server first. The following commands assume zsh or Bash and use a hidden prompt for the restricted browser key.
-
-```sh
-gcloud auth application-default login
-export GOOGLE_CLOUD_PROJECT='your-project-id'
-gcloud auth application-default set-quota-project "$GOOGLE_CLOUD_PROJECT"
-printf 'Restricted browser key: '
-read -rs GOOGLE_MAPS_BROWSER_KEY
+```zsh
+printf 'Google Maps Demo Key: '
+read -rs GOOGLE_MAPS_DEMO_KEY
 printf '\n'
-export GOOGLE_MAPS_BROWSER_KEY
-GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth application-default print-access-token)" \
-  POC_ENABLE_MAP=1 POC_ENABLE_OPTIMIZER=1 \
-  php -S localhost:8080 -t development/google-maps-poc/public
+export GOOGLE_MAPS_DEMO_KEY
+POC_ENABLE_MAP=1 php -S localhost:8080 -t development/google-maps-poc/public
 ```
 
-Use only the map flag if approval covers map display alone. The backend token is read from the PHP process environment. Only the website-restricted browser key appears in the generated page. If the OAuth token expires, stop PHP and restart it with a new token.
+Open [the local demo](http://localhost:8080/) and click **Optimize Sample Route** once. The demo uses 20 directed Compute Routes calls, one per distinct pair of the five locations, and PHP chooses the lowest total distance over the 24 closed loops. It displays the ordered markers, road distance and external navigation links. The sum uses the driving paths returned by Google. The demo does not draw straight segments as road geometry. If a quota or request error occurs, it shows an error and does not substitute geographic distances. The result and Google distances are not written to disk. [Compute Routes](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes) · [Demo terms](https://cloud.google.com/terms/maps-platform/demo-project-terms)
 
-1. Open [the local demo](http://localhost:8080/) and verify both maps load. Confirm a sample coordinate and check that its marker matches the confirmed point.
-2. Click **Optimize Sample Route** once. Verify that exactly four pickups appear in optimized order, the council marker represents both endpoints, and the returned polyline and metrics display. Verify that each navigation link opens its corresponding point and the return link targets Town Hall.
-3. During validation, report the actual order, road distance, estimated driving duration, map display and any provider errors. The objective weights road distance. Google does not promise a mathematically proven global optimum. Public landmark coordinates are approximate reference points and Google may snap them to nearby roads.
-4. Refreshing discards the result and does not call the optimizer. The demo displays the live result only in the current page and sends HTTP `Cache-Control: no-store`. Production refresh recovery depends on the retention decision below.
+Without a demo key, the original offline straight-line demonstration remains available. A standard browser key in `GOOGLE_MAPS_BROWSER_KEY` can separately enable map display.
 
-Sample coordinate references: [Colombo Town Hall](https://en.wikipedia.org/wiki/Town_Hall,_Colombo), [Independence Memorial Hall](https://www.wikidata.org/wiki/Q6016118), [Gangaramaya Temple](https://en.wikipedia.org/wiki/Gangaramaya_Temple), [Colombo National Museum](https://en.wikipedia.org/wiki/Colombo_National_Museum), [Viharamahadevi Park](https://en.wikipedia.org/wiki/Viharamahadevi_Park). These points were sourced independently of Google Maps.
+## Try address lookup
 
-## Retention and integration gate
+With the same Demo Key, enter a public address such as `Town Hall, Colombo 00700, Sri Lanka` and click **Find Address**. The demo sends the typed address to Google’s Geocoding API v4, shows the matched address and suggested pin, and asks you to check the pickup entrance before confirmation. Use browser location or independently sourced coordinates if needed. The lookup result and confirmed point remain temporary in this demo. [Geocoding API v4](https://developers.google.com/maps/documentation/geocoding/start-v4)
 
-The standard public Google terms checked on 28 November 2026 contain a limited Route Optimization coordinate caching exception and no explicit permission identified for retaining the returned stop order as an operational plan. Written confirmation under the project's applicable agreement must cover storing the accepted sequence mapped to EcoLot request IDs and reusing it across refresh, sign-in, outages, and rejected-submission rework. Specify the required operational and historical retention periods in that request. The demo keeps no route output on disk. [Google Maps Platform Terms](https://cloud.google.com/maps-platform/terms) · [Service-specific terms](https://cloud.google.com/maps-platform/terms/maps-service-terms) · [Route Optimization policies](https://developers.google.com/maps/documentation/route-optimization/policies)
+## Scope
 
-After live validation, retention clearance and explicit approval, add confirmed profile coordinates, immutable request snapshots, a route-required flag for new schedules, a route with ordered stops, and officer review history. Reuse the existing Admin role, assignment workflow, Collector forms and Officer Review. Commit successful route start atomically, gate pickup CRUD and return on persisted progress, and permit rejected-batch corrections without generating a new route. Grandfather existing schedules. Apply and test database changes in an isolated database first.
+The exhaustive solver is for the fixed four-stop demo. Before enabling larger schedules, choose and test an implementation appropriate to their size. If the application needs minimum road distance, use a directed road-distance matrix as the solver input. The standalone demo uses no database and does not alter EcoLot's collection workflow. The Google Demo Key is for evaluation and testing only.

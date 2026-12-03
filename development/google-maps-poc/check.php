@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/route.php';
+require __DIR__ . '/google-roads.php';
+require __DIR__ . '/google-address.php';
 
 function check(bool $condition, string $message): void
 {
@@ -22,40 +24,35 @@ foreach ([null, [], '', 'north', '1e999', -91, NAN] as $input) {
     rejects(fn () => coordinate($input, 90, 'latitude'), 'Invalid latitude accepted');
 }
 rejects(fn () => coordinate(181, 180, 'longitude'), 'Invalid longitude accepted');
-$model = routeRequest()['model'];
-check($model['vehicles'][0]['startLocation'] === $model['vehicles'][0]['endLocation'], 'Depot differs');
-check($model['vehicles'][0]['costPerKilometer'] === 1.0, 'Distance weighting missing');
-check(count($model['shipments']) === 4, 'Incorrect sample shipment count');
-foreach ($model['shipments'] as $shipment) {
-    check(count($shipment['pickups']) === 1 && !isset($shipment['deliveries']) && !isset($shipment['penaltyCost']), 'Incorrect shipment shape');
+$route = shortestSampleLoop();
+$ids = array_column($route['order'], 'id');
+sort($ids);
+check($ids === array_column(PICKUPS, 'id'), 'Route must visit every pickup once');
+$expected = 0.0;
+$previous = COUNCIL;
+foreach ([...$route['order'], COUNCIL] as $stop) {
+    $expected += straightLineMeters($previous, $stop);
+    $previous = $stop;
 }
-
-// Synthetic parser fixture. These are not API results and the UI never serves this fixture.
-$indices = [2, 0, 3, 1];
-$fixture = ['routes' => [[
-    'vehicleLabel' => 'demo-vehicle',
-    'visits' => array_map(static fn (int $index): array => [
-        'shipmentLabel' => PICKUPS[$index]['id'],
-        'isPickup' => true,
-    ] + ($index === 0 ? [] : ['shipmentIndex' => $index]), $indices),
-    'transitions' => array_fill(0, 5, []),
-    'metrics' => ['travelDistanceMeters' => 4000, 'travelDuration' => '301.25s'],
-    'routePolyline' => ['points' => 'synthetic-polyline'],
-]]];
-check(array_column(acceptedRoute($fixture)['order'], 'id') === ['P3', 'P1', 'P4', 'P2'], 'Order mapping failed');
-rejects(fn () => acceptedRoute($fixture + ['skippedShipments' => [['index' => 1]]]), 'Skipped shipment accepted');
-$duplicate = $fixture;
-$duplicate['routes'][0]['visits'][1] = $duplicate['routes'][0]['visits'][0];
-rejects(fn () => acceptedRoute($duplicate), 'Duplicate pickup accepted');
-$incomplete = $fixture;
-array_pop($incomplete['routes'][0]['visits']);
-rejects(fn () => acceptedRoute($incomplete), 'Incomplete route accepted');
-$wrongLabel = $fixture;
-$wrongLabel['routes'][0]['visits'][0]['shipmentLabel'] = 'unknown';
-rejects(fn () => acceptedRoute($wrongLabel), 'Unexpected pickup accepted');
-$noGeometry = $fixture;
-unset($noGeometry['routes'][0]['routePolyline']);
-rejects(fn () => acceptedRoute($noGeometry), 'Missing geometry accepted');
-putenv('POC_ENABLE_OPTIMIZER=0');
-rejects('optimizeRoute', 'Disabled optimizer was callable');
-echo "PASS: coordinate validation, request shape, fixture route acceptance/rejection, live request guard\n";
+check(abs($route['meters'] - $expected) < 0.001, 'Route must include return to council');
+check(abs($route['meters'] - 4133.42) < 0.02, 'Unexpected minimum for sample coordinates');
+// Handwritten test data. Distances differ by direction, as they can on one-way roads.
+$directed = [[0, 10, 2], [3, 0, null], [9, 4, 0]];
+check(shortestMatrixLoop($directed) === ['order' => [2, 1], 'meters' => 9.0], 'Directed matrix loop failed');
+rejects(fn () => shortestMatrixLoop([[0, 2], [null, 0]]), 'Unreachable return was accepted');
+rejects(fn () => shortestMatrixLoop([[0, 2], [0]]), 'Invalid matrix was accepted');
+check(googleDistanceFromResponse('{"routes":[{"distanceMeters":123}]}') === 123, 'Unable to read Google distance');
+check(googleDistanceFromResponse('{}') === null, 'No route must be unreachable');
+rejects(fn () => googleDistanceFromResponse('{"routes":[{}]}'), 'Missing road distance was accepted');
+$suggestion = addressSuggestion('{"results":[{"formattedAddress":"Sample","location":{"latitude":6.9,"longitude":79.8},"granularity":"ROOFTOP"}]}');
+check($suggestion['pickupSuggestion']['lat'] === 6.9 && $suggestion['precision'] === 'Property-level match', 'Address suggestion parser failed');
+check(addressSuggestion('{"results":[]}') === null, 'Empty lookup should permit a road retry');
+$town = addressSuggestion('{"results":[{"formattedAddress":"Sample town","location":{"latitude":6.3,"longitude":80.8},"granularity":"APPROXIMATE"}]}');
+check($town['previewPoint']['lat'] === 6.3 && $town['pickupSuggestion'] === null, 'Town result must only center the map');
+check(withoutHouseNumber('197/B 2nd Lane, Example Town') === '2nd Lane, Example Town', 'House number was not removed');
+check(withoutHouseNumber('2nd Lane, Example Town') === '2nd Lane, Example Town', 'Ordinal road name was changed');
+$road = addressSuggestion('{"results":[{"types":["route"],"location":{"latitude":6.3,"longitude":80.8},"granularity":"GEOMETRIC_CENTER"}]}');
+check($road['level'] === 'road' && $road['pickupSuggestion'] === null, 'Road result must only center the map');
+check($town['level'] === 'area', 'Town must be classified as area only');
+echo "PASS: coordinate validation and closed-loop sample optimization
+";
