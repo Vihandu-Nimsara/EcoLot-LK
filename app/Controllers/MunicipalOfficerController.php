@@ -401,28 +401,48 @@ class MunicipalOfficerController extends Controller
         $this->renderCollectionRecords();
     }
 
+    private function collectionReviewFilters(): array
+    {
+        $filters = ['verification_status' => 'PENDING', 'q' => '', 'sort' => 'newest', 'page' => '1'];
+        foreach ($filters as $key => $default) {
+            if (!array_key_exists($key, $_GET)) continue;
+            if (!is_string($_GET[$key])) throw new InvalidArgumentException('Invalid collection review filters.');
+            $filters[$key] = trim($_GET[$key]);
+        }
+        $filters['page'] = $this->positiveInteger($filters['page'], 1000000);
+        if (($filters['verification_status'] !== '' && !isset(ScheduleCollection::REVIEW_LABELS[$filters['verification_status']]))
+            || !isset(ScheduleCollection::REVIEW_SORTS[$filters['sort']]) || $filters['page'] === null
+            || !mb_check_encoding($filters['q'], 'UTF-8') || mb_strlen($filters['q']) > 100) {
+            throw new InvalidArgumentException('Invalid collection review filters.');
+        }
+        $filters['sort'] = 'newest';
+        return $filters;
+    }
+
     private function renderCollectionRecords(array $errors = []): void
     {
         $rawId = $_GET['submission_id'] ?? null;
         $id = is_string($rawId) ? $this->positiveInteger($rawId) : null;
-        $status = $_GET['verification_status'] ?? 'PENDING';
-        if (($rawId !== null && $id === null) || !is_string($status)
-            || !in_array($status, ['', 'PENDING','VERIFIED','REJECTED'], true)) {
-            http_response_code(400); echo 'Invalid submission ID or status.'; return;
-        }
+        if ($rawId !== null && $id === null) { http_response_code(400); echo 'Invalid submission ID.'; return; }
         try {
+            $filters = $this->collectionReviewFilters();
             $model = new ScheduleCollection();
             $selected = $id === null ? null : $model->findForOfficer($id, (int) Auth::id());
             if ($id !== null && $selected === null) {
                 http_response_code(404); echo 'Collection submission not found.'; return;
             }
-            $collections = $model->forOfficer((int) Auth::id(), $status);
+            $queue = $model->reviewQueue((int) Auth::id(), $filters);
+            $filters['page'] = $queue['page'];
             $this->view('municipal_officer/collection-records', [
-                'currentPage' => 'collection-records', 'collections' => $collections,
-                'selectedCollection' => $selected, 'statusFilter' => $status,
+                'currentPage' => 'collection-records', 'pageTitle' => 'Collection Reviews',
+                'collections' => $queue['rows'], 'reviewQueue' => $queue, 'reviewFilters' => $filters,
+                'selectedCollection' => $selected, 'statusFilter' => $filters['verification_status'],
                 'errors' => $errors, 'csrfToken' => Csrf::token(),
+                'reviewNote' => $errors ? $this->postString('note', false) : '',
                 'notice' => Session::pullFlash('collection_review_notice'),
             ]);
+        } catch (InvalidArgumentException $error) {
+            http_response_code(400); echo 'Invalid collection review filters.';
         } catch (PDOException $e) {
             error_log('Collection list failed: ' . $e->getCode());
             http_response_code(500); echo 'Collections could not be loaded. Please try again later.';
@@ -439,19 +459,43 @@ class MunicipalOfficerController extends Controller
             http_response_code(422); echo 'Decision and note must be text.'; return;
         }
         try {
-            (new ScheduleCollection())->decide($number, (int) Auth::id(), $this->postString('decision'), $this->postString('note'));
+            $filters = $this->collectionReviewFilters();
+        } catch (InvalidArgumentException $e) {
+            http_response_code(400); echo 'Invalid collection review filters.'; return;
+        }
+        $decision = $this->postString('decision');
+        try {
+            if ($decision === 'VERIFIED' && ($_POST['review_acknowledged'] ?? null) !== '1') {
+                throw new DomainException('Confirm that you reviewed all pickup requests and items.');
+            }
+            $model = new ScheduleCollection();
+            if ($decision === 'REVIEW') {
+                $reviews = $_POST['request_reviews'] ?? [];
+                $reasons = $_POST['correction_reasons'] ?? [];
+                $returnId = $_POST['return_id'] ?? '';
+                if (!is_array($reviews) || !is_array($reasons) || !is_string($returnId)) {
+                    throw new DomainException('Invalid pickup request decisions.');
+                }
+                $decision = $model->decide($number, (int) Auth::id(), 'VERIFIED', $this->postString('note'), $reviews, $reasons, $returnId);
+            } else {
+                $decision = $model->decide($number, (int) Auth::id(), $decision, $this->postString('note'));
+            }
         } catch (OutOfBoundsException $e) {
             http_response_code(404); echo 'Collection submission not found.'; return;
         } catch (DomainException $e) {
-            http_response_code(422);
+            http_response_code($e->getCode() === 409 ? 409 : 422);
             $_GET['submission_id'] = (string) $number;
             $this->renderCollectionRecords([$e->getMessage()]); return;
         } catch (PDOException $e) {
             error_log('Collection review failed: ' . $e->getCode());
             http_response_code(500); echo 'Review could not be saved. Reload and try again.'; return;
         }
-        Session::flash('collection_review_notice', 'Collection review saved successfully.');
-        $this->redirect('/officer/collection-records?submission_id=' . $number);
+        Session::flash('collection_review_notice', match ($decision) {
+            'VERIFIED' => 'Collection verified successfully.',
+            'RETURNED' => 'Collection returned. The Collector can see which requests need correction and resubmit.',
+            default => 'Collection rejected. The reason is available to the Collector.',
+        });
+        $this->redirect('/officer/collection-records?' . http_build_query(['submission_id' => $number] + $filters) . '#collection-details');
     }
 
     public function eLots(): void
@@ -469,18 +513,25 @@ class MunicipalOfficerController extends Controller
     private function moduleFilters(string $module): array
     {
         $filters=['status'=>'','type'=>'','category'=>'','q'=>'','sort'=>'newest','page'=>1];
+        if ($module === 'elots') $filters['phase'] = '';
         foreach ($filters as $key=>$default) {
             if (!isset($_GET[$key])) continue;
             if (!is_string($_GET[$key])) throw new InvalidArgumentException('Invalid filters.');
             $filters[$key]=trim($_GET[$key]);
         }
         $filters['page']=$this->positiveInteger((string)$filters['page'],1000000);
-        $statuses=$module==='elots'?OfficerELot::STATUSES:OfficerFeedback::STATUSES;
+        if ($module === 'feedback' && $filters['status'] === 'CLOSED') $filters['status'] = 'RESOLVED';
+        $statuses=$module==='elots'?OfficerELot::STATUSES:[...OfficerFeedback::STATUSES, 'UNRESOLVED'];
         if ($filters['page']===null || !in_array($filters['sort'],['newest','oldest'],true)
             || ($filters['status']!=='' && !in_array($filters['status'],$statuses,true))
             || ($filters['type']!=='' && !in_array($filters['type'],OfficerFeedback::TYPES,true))
             || ($filters['category']!=='' && $this->positiveInteger($filters['category'])===null)
-            || mb_strlen($filters['q'])>100) throw new InvalidArgumentException('Invalid filters.');
+            || !mb_check_encoding($filters['q'],'UTF-8') || mb_strlen($filters['q'])>100) throw new InvalidArgumentException('Invalid filters.');
+        if ($module === 'elots') {
+            if ($filters['phase'] !== '' && !isset(OfficerELot::PHASES[$filters['phase']])) {
+                throw new InvalidArgumentException('Invalid E-Lot phase.');
+            }
+        }
         return $filters;
     }
 
@@ -495,9 +546,13 @@ class MunicipalOfficerController extends Controller
             $model=$module==='elots'?new OfficerELot():new OfficerFeedback();
             $selected=$selectedId===null?null:$model->details($selectedId,(int)Auth::id());
             if ($selectedId!==null && $selected===null) { http_response_code(404); echo 'Record not found.'; return; }
+            $showListing = $module !== 'elots' || $selected === null;
+            $listing = $showListing ? $model->listing((int)Auth::id(), $filters) : null;
+            if ($listing !== null) $filters['page'] = $listing['page'];
             $this->view('municipal_officer/'.$module, [
-                'currentPage'=>$module==='elots'?'e-lots':'feedback', 'listing'=>$model->listing((int)Auth::id(),$filters),
-                'filters'=>$filters, 'selected'=>$selected, 'categories'=>$module==='elots'?$model->categories():[],
+                'currentPage'=>$module==='elots'?'e-lots':'feedback', 'pageTitle'=>$module==='elots'?'E-Lot Management':'Feedback Management',
+                'listing'=>$listing, 'formInput'=>$errors?$_POST:[],
+                'filters'=>$filters, 'selected'=>$selected,
                 'errors'=>$errors, 'notice'=>Session::pullFlash('officer_module_notice'), 'csrfToken'=>Csrf::token(),
             ]);
         } catch (InvalidArgumentException $e) { http_response_code(400); echo $e->getMessage();
@@ -513,19 +568,25 @@ class MunicipalOfficerController extends Controller
         if (!$this->hasValidCsrfToken()) { http_response_code(403); echo 'Session expired. Reload and try again.'; return; }
         $number=$this->positiveInteger($id);
         if ($number===null) { http_response_code(400); echo 'Invalid record ID.'; return; }
+        try {
+            $filters = $this->moduleFilters($module);
+        } catch (InvalidArgumentException $e) {
+            http_response_code(400); echo $e->getMessage(); return;
+        }
         $input=[];
-        foreach (['action','note','open','close','bid_id','handover_status','date','expected','status','response'] as $key) {
+        foreach (['action','note','open','close','bid_id','handover_status','date','expected','status','response','expected_handover','expected_feedback'] as $key) {
             if (!is_string($_POST[$key]??'')) { http_response_code(422); echo 'Form values must be text.'; return; }
             $input[$key]=$this->postString($key);
         }
         try {
             if ($module==='elots') (new OfficerELot())->act($number,(int)Auth::id(),$input);
-            else (new OfficerFeedback())->review($number,(int)Auth::id(),$input['expected'],$input['status'],$input['response']);
+            else (new OfficerFeedback())->review($number,(int)Auth::id(),$input['expected'],$input['status'],$input['response'],
+                $input['expected_feedback'],$input['action'],$input['note']);
         } catch (OutOfBoundsException $e) { http_response_code(404); echo 'Record not found.'; return;
-        } catch (DomainException $e) { http_response_code(422); $this->renderOfficerModule($module,[$e->getMessage()],$number); return;
+        } catch (DomainException $e) { http_response_code($e->getCode()===409?409:422); $this->renderOfficerModule($module,[$e->getMessage()],$number); return;
         } catch (PDOException $e) { error_log('Officer module write failed: '.$e->getCode()); http_response_code(500); echo 'Update could not be saved. Reload and try again.'; return; }
         Session::flash('officer_module_notice','Update saved successfully.');
-        $this->redirect('/officer/'.($module==='elots'?'e-lots':'feedback').'?id='.$number);
+        $this->redirect('/officer/'.($module==='elots'?'e-lots':'feedback').'?'.http_build_query(['id'=>$number] + $filters));
     }
 
     public function reports(): void
