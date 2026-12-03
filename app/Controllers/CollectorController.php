@@ -71,6 +71,7 @@ class CollectorController extends Controller
             'currentPage' => 'schedules',
             'schedule' => $schedule,
             'requests' => $requests,
+            'corrections' => $this->returnedCorrections($schedule),
             'canSubmit' => CollectionRecord::canSubmit(
                 $schedule,
                 $requests
@@ -79,6 +80,14 @@ class CollectorController extends Controller
             'notice' => Session::pullFlash('collection_notice'),
             'error' => Session::pullFlash('collection_error')
         ]);
+    }
+
+    private function returnedCorrections(array $schedule): array
+    {
+        if ($schedule['verification_status'] !== 'DRAFT') return [];
+        $collections = new ScheduleCollection();
+        $submission = $collections->forSchedule((int) $schedule['schedule_id']);
+        return $submission ? ($collections->lastReturn((int) $submission['schedule_collection_id'])['reasons'] ?? []) : [];
     }
 
     private function id(string $value): int

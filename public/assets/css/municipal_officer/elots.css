@@ -160,15 +160,34 @@
 }
 
 .elot-bidding-window {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
     margin-top: 12px;
-    color: #52645a;
+    padding: 14px 16px;
+    border: 1px solid #a7d8b9;
+    border-radius: 10px;
+    background: #e9f8ee;
+    color: #173d2a;
 }
 
-.elot-bidding-window strong {
-    color: #203329;
+.elot-bidding-window > strong {
+    display: block;
+    font-size: 1.125rem;
+}
+
+.elot-bidding-timeline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    margin: 10px 0 0;
+}
+
+.elot-bidding-timeline dt {
+    font-size: 0.875rem;
+    color: #315d47;
+}
+
+.elot-bidding-timeline dd {
+    margin: 2px 0 0;
+    font-weight: 650;
 }
 
 .elot-supporting-card > summary {

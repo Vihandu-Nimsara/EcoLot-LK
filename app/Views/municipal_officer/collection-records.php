@@ -3,7 +3,7 @@ $escape = static fn ($value): string => htmlspecialchars($value === null || $val
 $labels = ScheduleCollection::REVIEW_LABELS;
 $reviewUrl = $basePath . '/officer/collection-records';
 $link = static fn (array $changes = []): string => $reviewUrl . '?' . http_build_query(array_replace($reviewFilters, $changes));
-$emptyMessages = ['PENDING' => 'No collections are awaiting review.', 'VERIFIED' => 'No verified collections found.', 'REJECTED' => 'No rejected collections found.', '' => 'No submitted collections found.'];
+$emptyMessages = ['DRAFT' => 'No collections are with the Collector for correction.', 'PENDING' => 'No collections are awaiting review.', 'VERIFIED' => 'No verified collections found.', 'REJECTED' => 'No rejected collections found.', '' => 'No submitted collections found.'];
 ?>
 <section class="collection-records-page">
     <?php foreach ($errors as $error): ?><p class="officer-form-error" role="alert"><?= $escape($error) ?></p><?php endforeach; ?>
@@ -51,7 +51,7 @@ $emptyMessages = ['PENDING' => 'No collections are awaiting review.', 'VERIFIED'
             </nav>
         <?php endif; ?>
     </section>
-    <?php else: $selected = $selectedCollection; $overview = $selected['overview']; ?>
+    <?php else: $selected = $selectedCollection; $overview = $selected['overview']; $reviewable = $selected['can_reject'] && $selected['records']; ?>
     <section class="records-list-card collection-review-details" id="collection-details" aria-labelledby="review-details-title">
         <div class="records-list-heading review-details-heading">
             <div>
@@ -65,7 +65,12 @@ $emptyMessages = ['PENDING' => 'No collections are awaiting review.', 'VERIFIED'
         <?php if ($selected['assigned_collector_name'] !== $selected['collector_name']): ?>
             <p class="review-metadata">Assigned Collector · <?= $escape($selected['assigned_collector_name']) ?></p>
         <?php endif; ?>
-        <?php if ($selected['verification_status'] !== 'PENDING'): ?>
+        <?php if ($selected['verification_status'] === 'DRAFT'): ?>
+            <p>The Collector is correcting this submission. It will return to Pending Review when resubmitted.</p>
+        <?php elseif ($selected['verification_status'] === 'PENDING' && $selected['last_return']): ?>
+            <p>Resubmitted after correction. Review each pickup request again.</p>
+        <?php endif; ?>
+        <?php if (in_array($selected['verification_status'], ['VERIFIED', 'REJECTED'], true)): ?>
             <p class="review-metadata">Reviewed by <?= $escape($selected['reviewer_name']) ?> · <?= $escape($selected['verified_at']) ?></p>
             <?php if ($selected['verification_note'] !== null && $selected['verification_note'] !== ''): ?>
                 <p class="collection-note"><strong><?= $selected['verification_status'] === 'REJECTED' ? 'Rejection reason' : 'Officer note' ?>:</strong> <?= $escape($selected['verification_note']) ?></p>
@@ -84,6 +89,10 @@ $emptyMessages = ['PENDING' => 'No collections are awaiting review.', 'VERIFIED'
             <details class="record-submissions-section" data-review-request="<?= (int) $record['request_id'] ?>">
                 <summary>Request #<?= (int) $record['request_id'] ?> · <?= $escape($record['resident_name']) ?> · <?= $escape(ucfirst(strtolower(str_replace('_', ' ', $record['pickup_result'])))) ?></summary>
                 <div class="review-request-content">
+                <?php $requestId = (int) $record['request_id']; ?>
+                <?php if (isset($selected['last_return']['reasons'][$requestId])): ?>
+                    <p class="collection-note"><strong>Previous correction:</strong> <?= $escape($selected['last_return']['reasons'][$requestId]) ?></p>
+                <?php endif; ?>
                 <p><?= $escape($record['pickup_address']) ?></p>
                 <p>Attempted: <?= $escape($record['pickup_attempted_at']) ?></p>
                 <p class="collection-note"><strong>Collector note:</strong> <?= $escape($record['collector_note']) ?></p>
@@ -116,36 +125,28 @@ $emptyMessages = ['PENDING' => 'No collections are awaiting review.', 'VERIFIED'
                     </table>
                 </div>
                 <?php endif; ?>
+                <?php if ($reviewable): ?>
+                    <fieldset class="request-review-options">
+                        <legend>Review request #<?= $requestId ?></legend>
+                        <label><input type="radio" name="request_reviews[<?= $requestId ?>]" value="APPROVE" form="pickup-review" required> <span class="review-approve">✓</span> Approve record</label>
+                        <label><input type="radio" name="request_reviews[<?= $requestId ?>]" value="CORRECT" form="pickup-review" required> <span class="review-correct">✕</span> Needs correction</label>
+                        <label class="request-review-reason">Reason if correction is needed
+                            <textarea name="correction_reasons[<?= $requestId ?>]" form="pickup-review" rows="2" maxlength="500"></textarea>
+                        </label>
+                    </fieldset>
+                <?php endif; ?>
                 </div>
             </details>
         <?php endforeach; ?>
-        <?php if ($selected['verification_status'] === 'PENDING'): ?>
+        <?php if ($reviewable): ?>
             <h2 class="review-section-title">Review Decision</h2>
-            <p>Verify only after reviewing all requests and items. Reject only when the submission should be closed. The Collector will see your reason.</p>
-            <noscript><p>Enable JavaScript to open a review confirmation dialog.</p></noscript>
-            <div class="review-decision-actions">
-                <?php foreach (['REJECTED'=>'Reject Collection','VERIFIED'=>'Verify Collection'] as $decision=>$label): ?>
-                    <button type="button" class="<?= $decision === 'VERIFIED' ? 'primary-btn' : 'secondary-btn' ?>" data-review-open="<?= $escape($decision) ?>" data-eligible="<?= ($decision === 'VERIFIED' ? $selected['can_verify'] : $selected['can_reject']) ? 'true' : 'false' ?>" disabled><?= $label ?></button>
-                <?php endforeach; ?>
-            </div>
-            <?php foreach (['VERIFIED'=>'Verify Collection','REJECTED'=>'Reject Collection'] as $decision=>$label): ?>
-            <dialog class="collection-review-dialog" id="review-<?= $escape(strtolower($decision)) ?>" aria-labelledby="title-<?= $escape($decision) ?>" aria-describedby="description-<?= $escape($decision) ?>">
-                <div class="officer-dialog-card">
-                    <div class="officer-dialog-header"><div><span class="dialog-eyebrow">SCH-<?= (int) $selected['schedule_id'] ?> · Submission #<?= (int) $selected['schedule_collection_id'] ?></span><h2 id="title-<?= $escape($decision) ?>"><?= $label ?>?</h2><p id="description-<?= $escape($decision) ?>"><?= $decision === 'VERIFIED' ? 'This decision will be recorded under your Officer account. Verify only after checking every request and item.' : 'Explain why this collection is rejected. The reason will be visible to the Collector. This is final. The Collector cannot revise or resubmit this collection.' ?></p></div></div>
-                    <form method="post" action="<?= $escape($reviewUrl . '/' . $selected['schedule_collection_id'] . '/review?' . http_build_query($reviewFilters)) ?>" data-review-decision>
-                        <input type="hidden" name="_csrf_token" value="<?= $escape($csrfToken) ?>"><input type="hidden" name="decision" value="<?= $escape($decision) ?>">
-                        <div class="form-group"><label for="note-<?= $escape($decision) ?>"><?= $decision === 'REJECTED' ? 'Rejection reason (required)' : 'Officer note (optional)' ?> · maximum 500 characters</label><textarea id="note-<?= $escape($decision) ?>" name="note" rows="4" maxlength="500" <?= $decision === 'REJECTED' ? 'required' : '' ?>><?= htmlspecialchars($reviewNote, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></textarea></div>
-                        <?php if ($decision === 'VERIFIED'): ?>
-                            <label class="review-acknowledgement">
-                                <input type="checkbox" name="review_acknowledged" value="1" required>
-                                <span>I reviewed all <?= (int) $overview['requests'] ?> pickup <?= (int) $overview['requests'] === 1 ? 'request' : 'requests' ?> and their items.</span>
-                            </label>
-                        <?php endif; ?>
-                        <div class="officer-dialog-actions"><button type="button" class="secondary-btn" data-review-cancel autofocus>Cancel</button><button type="submit" class="<?= $decision === 'VERIFIED' ? 'primary-btn' : 'review-danger-btn' ?>"><?= $label ?></button></div>
-                    </form>
-                </div>
-            </dialog>
-            <?php endforeach; ?>
+            <p>Approve every record to verify the collection. Mark any record that needs correction and give a reason to return the schedule to the Collector.</p>
+            <form id="pickup-review" method="post" action="<?= $escape($reviewUrl . '/' . $selected['schedule_collection_id'] . '/review?' . http_build_query($reviewFilters)) ?>">
+                <input type="hidden" name="_csrf_token" value="<?= $escape($csrfToken) ?>">
+                <input type="hidden" name="decision" value="REVIEW">
+                <input type="hidden" name="return_id" value="<?= htmlspecialchars($selected['last_return']['id'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                <button class="primary-btn" type="submit">Save Request Reviews</button>
+            </form>
         <?php endif; ?>
     </section>
     <?php endif; ?>

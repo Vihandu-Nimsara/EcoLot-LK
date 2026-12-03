@@ -16,6 +16,17 @@ $rows = $requests;
 
         </div>
     </section>
+    <?php if (!empty($corrections)): ?>
+        <section class="collector-table-card collector-detail-card">
+            <h2>Returned for correction</h2>
+            <p>Correct the records below and submit the schedule again.</p>
+            <ul>
+                <?php foreach ($corrections as $requestId => $reason): ?>
+                    <li><strong>Request #<?= (int) $requestId ?></strong> <?= $escape($reason) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
     <section class="collector-table-card collector-detail-card"><h2>Assigned Requests</h2><div class="collector-table-wrap"><table class="collector-table"><thead><tr><th scope="col">Request ID</th><th scope="col">Public User / Pickup Address</th><th scope="col">Items</th><th scope="col">Record Status</th><th scope="col" class="collector-action-column">Action</th></tr></thead><tbody>
         <?php foreach ($rows as $request): $recordId = $request['collection_record_id']; $url = $basePath . ($recordId ? '/collector/collection-records/' . $recordId : '/collector/requests/' . $request['request_id']); ?>
         <tr><td>#<?= $escape($request['request_id']) ?></td><td><?= $escape($request['full_name']) ?><br><?= $escape($request['pickup_address']) ?></td>

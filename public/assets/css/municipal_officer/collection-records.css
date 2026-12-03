@@ -164,3 +164,9 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
+
+.request-review-options { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; border: 1px solid #cbd5d1; border-radius: 8px; }
+.request-review-options label { cursor: pointer; }
+.request-review-reason { flex-basis: 100%; }
+.review-approve { color: #067647; font-weight: 700; }
+.review-correct { color: #b42318; font-weight: 700; }

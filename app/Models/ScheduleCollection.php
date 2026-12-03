@@ -75,10 +75,12 @@ final class ScheduleCollection extends Model
             JOIN postal_code_areas pa ON pa.postal_area_id = s.postal_area_id
             JOIN users collector ON collector.user_id = sc.submitted_by_collector_user_id
             LEFT JOIN users reviewer ON reviewer.user_id = sc.verified_by_officer_user_id
-            WHERE s.created_by_officer_user_id = :officer AND sc.verification_status <> 'DRAFT'";
+            WHERE s.created_by_officer_user_id = :officer AND (sc.verification_status <> 'DRAFT' OR EXISTS (SELECT 1 FROM audit_logs a
+                WHERE a.entity_type = 'schedule_collections' AND a.entity_id = sc.schedule_collection_id
+                  AND a.action_type = 'COLLECTION_RETURNED'))";
     }
 
-    public const REVIEW_LABELS = ['PENDING' => 'Pending Review', 'VERIFIED' => 'Verified', 'REJECTED' => 'Rejected'];
+    public const REVIEW_LABELS = ['PENDING' => 'Pending Review', 'DRAFT' => 'Returned for Correction', 'VERIFIED' => 'Verified', 'REJECTED' => 'Rejected'];
     public const REVIEW_SORTS = [
         'newest' => 'sc.submitted_at DESC, sc.schedule_collection_id DESC',
         'oldest' => 'sc.submitted_at ASC, sc.schedule_collection_id ASC',
@@ -99,7 +101,9 @@ final class ScheduleCollection extends Model
         $counts = array_fill_keys(array_keys(self::REVIEW_LABELS), 0);
         foreach ($this->query("SELECT sc.verification_status, COUNT(*) AS total FROM schedule_collections sc
             JOIN area_collection_schedules s ON s.schedule_id=sc.schedule_id
-            WHERE s.created_by_officer_user_id=:officer AND sc.verification_status <> 'DRAFT'
+            WHERE s.created_by_officer_user_id=:officer AND (sc.verification_status <> 'DRAFT'
+                OR EXISTS (SELECT 1 FROM audit_logs a WHERE a.entity_type = 'schedule_collections'
+                    AND a.entity_id = sc.schedule_collection_id AND a.action_type = 'COLLECTION_RETURNED'))
             GROUP BY sc.verification_status", ['officer' => $officer])->fetchAll() as $row) {
             $counts[$row['verification_status']] = (int) $row['total'];
         }
@@ -131,6 +135,7 @@ final class ScheduleCollection extends Model
             ['officer' => $officer, 'id' => $id])->fetch();
         if (!$row) return null;
         $row['records'] = $this->records($id);
+        $row['last_return'] = $this->lastReturn($id);
         $row['overview'] = self::overview($row['records']);
         $row['integrity_error'] = null;
         try { $this->assertComplete($id, (int) $row['schedule_id'], $row['records'], $row['verification_status'] !== 'PENDING'); }
@@ -229,7 +234,15 @@ final class ScheduleCollection extends Model
         }
     }
 
-    public function decide(int $id, int $officer, string $decision, string $note): void
+    public function lastReturn(int $id): ?array
+    {
+        $row = $this->query("SELECT audit_id, details FROM audit_logs
+            WHERE entity_type = 'schedule_collections' AND entity_id = :id
+              AND action_type = 'COLLECTION_RETURNED' ORDER BY audit_id DESC LIMIT 1", ['id' => $id])->fetch();
+        return $row ? ['id' => (string) $row['audit_id'], 'reasons' => json_decode($row['details'], true, 512, JSON_THROW_ON_ERROR)] : null;
+    }
+
+    public function decide(int $id, int $officer, string $decision, string $note, ?array $requestReviews = null, array $reasons = [], string $returnId = ''): string
     {
         if (!mb_check_encoding($note, 'UTF-8')) throw new DomainException('Review notes must use valid UTF-8 text.');
         $note = preg_replace('/^\s+|\s+$/u', '', $note);
@@ -252,6 +265,41 @@ final class ScheduleCollection extends Model
             if (!$batch || $batch['schedule_id'] != $snapshot['schedule_id'] || $batch['verification_status'] !== 'PENDING' || $schedule['schedule_status'] !== 'COLLECTION_SUBMITTED') {
                 throw new DomainException('This submission has changed or has already been reviewed. Reload the page.', 409);
             }
+            if ($requestReviews !== null) {
+                $lastReturn = $this->lastReturn($id);
+                if (($lastReturn['id'] ?? '') !== $returnId) {
+                    throw new DomainException('This submission has been returned since you opened it. Reload the page.', 409);
+                }
+                $records = $this->records($id);
+                if (!$records || count($requestReviews) !== count($records)) {
+                    throw new DomainException('Mark every pickup request before saving the review.');
+                }
+                $corrections = [];
+                foreach ($records as $record) {
+                    $requestId = (int) $record['request_id'];
+                    $choice = $requestReviews[$requestId] ?? null;
+                    if (!in_array($choice, ['APPROVE', 'CORRECT'], true)) {
+                        throw new DomainException('Mark every pickup request before saving the review.');
+                    }
+                    if ($choice === 'CORRECT') {
+                        $reason = $reasons[$requestId] ?? null;
+                        if (!is_string($reason) || !mb_check_encoding($reason, 'UTF-8') || mb_strlen($reason) > 500
+                            || ($reason = preg_replace('/^\s+|\s+$/u', '', $reason)) === '') {
+                            throw new DomainException("Enter a correction reason of 1–500 characters for request #$requestId.");
+                        }
+                        $corrections[$requestId] = $reason;
+                    }
+                }
+                if ($corrections) {
+                    $this->query("INSERT INTO audit_logs (actor_user_id, action_type, entity_type, entity_id, details)
+                        VALUES (:officer, 'COLLECTION_RETURNED', 'schedule_collections', :id, :details)",
+                        ['officer' => $officer, 'id' => $id, 'details' => json_encode($corrections, JSON_THROW_ON_ERROR)]);
+                    $this->update($id, ['verification_status' => 'DRAFT', 'submitted_at' => null]);
+                    (new AreaCollectionSchedule($this->db))->update((int) $batch['schedule_id'], ['schedule_status' => 'IN_PROGRESS']);
+                    $this->db->commit();
+                    return 'RETURNED';
+                }
+            }
             if ($decision === 'VERIFIED') $this->assertComplete($id, (int) $batch['schedule_id']);
             $changed = $this->query("UPDATE schedule_collections SET verification_status = :decision,
                 verified_by_officer_user_id = :officer, verified_at = :time, verification_note = :note
@@ -262,6 +310,7 @@ final class ScheduleCollection extends Model
             if ($changed->rowCount() !== 1) throw new DomainException('This submission was already reviewed.', 409);
             if ($decision === 'VERIFIED') (new AreaCollectionSchedule($this->db))->update((int) $batch['schedule_id'], ['schedule_status' => 'COMPLETED']);
             $this->db->commit();
+            return $decision;
         } catch (Throwable $error) {
             $this->db->rollBack();
             throw $error;
