@@ -554,7 +554,7 @@ class MunicipalOfficerController extends Controller
             $this->view('municipal_officer/'.$module, [
                 'currentPage'=>$module==='elots'?'e-lots':'feedback', 'pageTitle'=>$module==='elots'?'E-Lot Management':'Feedback Management',
                 'listing'=>$listing, 'formInput'=>$errors?$_POST:[],
-                'filters'=>$filters, 'selected'=>$selected, 'categories'=>$module==='elots' && $showListing?$model->categories():[],
+                'filters'=>$filters, 'selected'=>$selected,
                 'errors'=>$errors, 'notice'=>Session::pullFlash('officer_module_notice'), 'csrfToken'=>Csrf::token(),
             ]);
         } catch (InvalidArgumentException $e) { http_response_code(400); echo $e->getMessage();

@@ -102,11 +102,6 @@ final class OfficerELot extends Model
         return hash('sha256',json_encode([$handover['winning_bid_id'],$handover['handover_status'],$handover['handover_date'],$handover['remarks'],$handover['recorded_by_officer_user_id']],JSON_THROW_ON_ERROR));
     }
 
-    public function categories(): array
-    {
-        return $this->query('SELECT category_id,category_name FROM waste_categories ORDER BY category_name')->fetchAll();
-    }
-
     public function details(int $id, int $officer): ?array
     {
         $lot=$this->query($this->select().' AND l.e_lot_id=:id',['owner'=>$officer,'other_owner'=>$officer,'id'=>$id])->fetch();

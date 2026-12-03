@@ -17,18 +17,11 @@ $formValue = static fn (string $key, string $fallback = ''): string =>
             <option value="">All statuses</option>
             <?php foreach (array_diff_key(OfficerELot::LABELS, ['CANCELLED' => true]) as $status => $label): ?><option value="<?= $escape($status) ?>" <?= $filters['status'] === $status ? 'selected' : '' ?>><?= $escape($label) ?></option><?php endforeach; ?>
         </select></div>
-        <div class="form-group"><label for="module-category">Category</label><select id="module-category" name="category">
-            <option value="">All categories</option>
-            <?php foreach ($categories as $category): ?><option value="<?= (int) $category['category_id'] ?>" <?= $filters['category'] == $category['category_id'] ? 'selected' : '' ?>><?= $escape($category['category_name']) ?></option><?php endforeach; ?>
-        </select></div>
         <div class="form-group"><label for="elot-phase">Next action</label><select id="elot-phase" name="phase">
             <option value="">Any action</option>
             <?php foreach (OfficerELot::PHASES as $phase => $label): ?><option value="<?= $escape($phase) ?>" <?= ($filters['phase'] ?? '') === $phase ? 'selected' : '' ?>><?= $escape($label) ?></option><?php endforeach; ?>
         </select></div>
         <div class="form-group"><label for="elot-search">Search</label><input id="elot-search" type="search" name="q" maxlength="100" value="<?= $escape($filters['q']) ?>" placeholder="Lot code or title"></div>
-        <div class="form-group"><label for="elot-sort">Sort</label><select id="elot-sort" name="sort">
-            <option value="newest">Newest first</option><option value="oldest" <?= $filters['sort'] === 'oldest' ? 'selected' : '' ?>>Oldest first</option>
-        </select></div>
         <div class="filter-actions"><button class="primary-btn" type="submit">Apply Filters</button><a class="secondary-btn" href="<?= $escape($url) ?>">Clear</a></div>
     </form>
 </section>
