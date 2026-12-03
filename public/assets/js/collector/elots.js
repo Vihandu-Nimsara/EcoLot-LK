@@ -1197,6 +1197,10 @@
             if (body) {
                 body.innerHTML = `
                     <section class="collector-elot-details-panel">
+                        ${lot.lot_status === 'REJECTED' && lot.verification_note ? `
+                            <p><strong>Officer correction reason:</strong> ${escapeHtml(lot.verification_note)}</p>
+                            <p>Edit the E-Lot, then submit it again for Officer review.</p>
+                        ` : ''}
 
                         <div class="collector-elot-detail-grid">
 

@@ -1,22 +1,19 @@
 (() => {
     'use strict';
-    const form = document.querySelector('[data-collection-review]');
+    const form = document.getElementById('pickup-review');
     if (!form) return;
-    form.addEventListener('submit', event => {
-        const decision = event.submitter?.value;
-        const note = form.elements.note;
-        note.setCustomValidity('');
-        if (decision === 'REJECTED' && !note.value.trim()) {
-            event.preventDefault();
-            note.setCustomValidity('Enter a rejection reason.');
-            note.reportValidity();
-            return;
-        }
-        if (!window.confirm(decision === 'REJECTED'
-            ? 'Reject this submission? The saved reason will be visible to the Collector. This decision is final.'
-            : 'Verify this submission after reviewing all requests and items? This decision is final.')) {
-            event.preventDefault();
-        }
+
+    document.querySelectorAll('.request-review-options').forEach(options => {
+        const request = options.closest('details');
+        const correction = options.querySelector('input[value="CORRECT"]');
+        const reason = options.querySelector('textarea');
+        const update = () => { reason.required = correction.checked; };
+        options.addEventListener('change', update);
+        options.addEventListener('invalid', () => { request.open = true; }, true);
+        update();
     });
-    form.elements.note.addEventListener('input', () => form.elements.note.setCustomValidity(''));
+
+    form.addEventListener('submit', () => {
+        form.querySelector('button[type="submit"]').disabled = true;
+    });
 })();
