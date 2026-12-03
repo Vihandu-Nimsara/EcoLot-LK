@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 final class OfficerFeedback extends Model
 {
-    public const STATUSES=['OPEN','IN_REVIEW','RESOLVED','CLOSED'];
-    public const LABELS=['OPEN'=>'Open','IN_REVIEW'=>'In Review','RESOLVED'=>'Resolved','CLOSED'=>'Closed'];
+    public const STATUSES=['OPEN','IN_REVIEW','RESOLVED'];
+    public const LABELS=['OPEN'=>'Open','IN_REVIEW'=>'In Review','RESOLVED'=>'Resolved'];
     public const TYPES=['COMPLAINT','SUGGESTION','COMPLIMENT'];
 
     private function from(): string
@@ -34,20 +34,45 @@ final class OfficerFeedback extends Model
 
     private function select(): string
     {
-        return 'SELECT f.*,u.full_name AS public_name,reviewer.full_name AS reviewer_name,
-            r.schedule_id,r.request_status,s.collection_date,a.area_name'.$this->from().' WHERE '.$this->scope();
+        return "SELECT f.feedback_id,f.public_user_id,f.request_id,f.feedback_type,f.message,f.officer_response,
+            f.reviewed_by_officer_user_id,f.submitted_at,f.reviewed_at,
+            CASE WHEN f.feedback_status='CLOSED' THEN 'RESOLVED' ELSE f.feedback_status END AS feedback_status,
+            u.full_name AS public_name,reviewer.full_name AS reviewer_name,
+            r.schedule_id,r.request_status,s.collection_date,a.area_name,
+            (SELECT sc.schedule_collection_id FROM schedule_collections sc
+                WHERE sc.schedule_id=r.schedule_id AND (sc.verification_status <> 'DRAFT' OR EXISTS (
+                    SELECT 1 FROM audit_logs a WHERE a.entity_type='schedule_collections'
+                    AND a.entity_id=sc.schedule_collection_id AND a.action_type='COLLECTION_RETURNED'))) AS submission_id".$this->from().' WHERE '.$this->scope();
     }
 
     public function listing(int $officer, array $filters): array
     {
         $where='';$params=$this->parameters($officer);
         foreach (['status'=>'feedback_status','type'=>'feedback_type'] as $filter=>$column) {
-            if ($filters[$filter]!=='') { $where.=" AND f.$column=:$filter"; $params[$filter]=$filters[$filter]; }
+            if ($filter === 'status' && $filters[$filter] === 'RESOLVED') {
+                $where .= " AND f.feedback_status IN ('RESOLVED','CLOSED')";
+            } elseif ($filter === 'status' && $filters[$filter] === 'UNRESOLVED') {
+                $where .= " AND f.feedback_status IN ('OPEN','IN_REVIEW')";
+            } elseif ($filters[$filter] !== '') {
+                $where .= " AND f.$column=:$filter";
+                $params[$filter] = $filters[$filter];
+            }
         }
-        if ($filters['q']!=='') { $where.=" AND (f.message LIKE :message ESCAPE '!' OR u.full_name LIKE :name ESCAPE '!')"; $params['message']=$params['name']='%'.str_replace(['!','%','_'],['!!','!%','!_'],$filters['q']).'%'; }
+        if ($filters['q'] !== '') {
+            if (preg_match('/^#([0-9]+)$/D', $filters['q'], $match)) {
+                $where .= ' AND f.feedback_id=:feedback_id';
+                $params['feedback_id'] = $match[1];
+            } elseif (preg_match('/^[0-9]+$/D', $filters['q'])) {
+                $where .= ' AND (f.feedback_id=:feedback_id OR f.request_id=:request_id)';
+                $params['feedback_id'] = $params['request_id'] = $filters['q'];
+            } else {
+                $where .= " AND (f.message LIKE :message ESCAPE '!' OR u.full_name LIKE :name ESCAPE '!')";
+                $params['message'] = $params['name'] = '%' . str_replace(['!','%','_'], ['!!','!%','!_'], $filters['q']) . '%';
+            }
+        }
         $total=(int)$this->query('SELECT COUNT(*)'.$this->from().' WHERE '.$this->scope().$where,$params)->fetchColumn();
         $pages=max(1,(int)ceil($total/20)); $page=min($filters['page'],$pages);
-        $offset=($page-1)*20;$sort=$filters['sort']==='oldest'?'ASC':'DESC';
+        $offset=($page-1)*20;$sort=($filters['status']==='UNRESOLVED' || $filters['sort']==='oldest')?'ASC':'DESC';
         return ['total'=>$total,'page'=>$page,'pages'=>$pages,'rows'=>$this->query($this->select().$where." ORDER BY f.submitted_at $sort,f.feedback_id $sort LIMIT 20 OFFSET $offset",$params)->fetchAll()];
     }
 
@@ -55,7 +80,8 @@ final class OfficerFeedback extends Model
     {
         $counts=array_fill_keys(self::STATUSES,0);
         foreach ($this->query('SELECT f.feedback_status,COUNT(*) AS total'.$this->from().' WHERE '.$this->scope().' GROUP BY f.feedback_status',$this->parameters($officer))->fetchAll() as $row) {
-            $counts[$row['feedback_status']]=(int)$row['total'];
+            $status = $row['feedback_status'] === 'CLOSED' ? 'RESOLVED' : $row['feedback_status'];
+            $counts[$status] += (int) $row['total'];
         }
         return $counts;
     }
@@ -72,21 +98,43 @@ final class OfficerFeedback extends Model
         }
         $row=$this->query($this->select().' AND f.feedback_id=:id',$this->parameters($officer)+['id'=>$id])->fetch();
         if (!$row) return null;
-        if (!$lock) $row['history']=OfficerActionAudit::history($this->db,'complaint_feedback',$id);
+        if (!$lock) {
+            $row['history'] = OfficerActionAudit::history($this->db,'complaint_feedback',$id);
+            $row['can_release'] = $this->canRelease($row, $officer);
+        }
         return $row;
     }
 
     public static function transitions(string $status): array
     {
         return match ($status) {
-            'OPEN'=>['IN_REVIEW','RESOLVED','CLOSED'],
-            'IN_REVIEW'=>['RESOLVED','CLOSED'],
-            'RESOLVED'=>['CLOSED'],
+            'OPEN'=>['IN_REVIEW','RESOLVED'],
+            'IN_REVIEW'=>['IN_REVIEW','RESOLVED'],
             default=>[],
         };
     }
 
-    public function review(int $id, int $officer, string $expected, string $status, string $response): void
+    public static function version(array $feedback): string
+    {
+        return hash('sha256', json_encode([
+            $feedback['feedback_status'], $feedback['reviewed_by_officer_user_id'],
+            $feedback['reviewed_at'], $feedback['officer_response'],
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    private function canRelease(array $feedback, int $officer): bool
+    {
+        return $feedback['request_id'] === null && $feedback['feedback_status'] === 'IN_REVIEW'
+            && (int)$feedback['reviewed_by_officer_user_id'] === $officer
+            && (bool)$this->query("SELECT 1 FROM area_collection_schedules s
+                JOIN public_profiles p USING(postal_area_id)
+                JOIN users u ON u.user_id=s.created_by_officer_user_id
+                WHERE p.user_id=:resident AND s.created_by_officer_user_id<>:officer
+                AND u.account_status='ACTIVE' LIMIT 1",
+                ['resident'=>$feedback['public_user_id'],'officer'=>$officer])->fetchColumn();
+    }
+
+    public function review(int $id, int $officer, string $expected, string $status, string $response, string $version = '', string $action = '', string $note = ''): void
     {
         if (!mb_check_encoding($response,'UTF-8')) throw new DomainException('Response must use valid UTF-8 text.');
         $response=preg_replace('/^\s+|\s+$/u','',$response);
@@ -97,8 +145,24 @@ final class OfficerFeedback extends Model
         try {
             $feedback=$this->details($id,$officer,true);
             if (!$feedback) throw new OutOfBoundsException('Feedback not found.');
+            $progress = $expected === 'IN_REVIEW' && $status === 'IN_REVIEW';
+            if (($version !== '' || $progress || $action === 'release') && !hash_equals(self::version($feedback), $version)) {
+                throw new DomainException('This feedback has changed. Reload before saving.',409);
+            }
+            if ($action === 'release') {
+                if (!$this->canRelease($feedback, $officer)) throw new DomainException('This feedback cannot be returned to the area queue.',409);
+                if ($note === '' || !mb_check_encoding($note,'UTF-8') || mb_strlen($note)>500) {
+                    throw new DomainException('Enter a reason of 1–500 characters for returning this feedback.');
+                }
+                $this->query('UPDATE complaint_feedback SET reviewed_by_officer_user_id=NULL WHERE feedback_id=:id', ['id'=>$id]);
+                OfficerActionAudit::record($this->db,$officer,'complaint_feedback',$id,
+                    ['status'=>'IN_REVIEW','reviewed_by'=>$officer], ['status'=>'IN_REVIEW','return_note'=>$note]);
+                $this->db->commit();
+                return;
+            }
             if ($feedback['feedback_status']!==$expected || !in_array($status,self::transitions($feedback['feedback_status']),true)) throw new DomainException('This feedback has changed or the transition is not allowed. Reload the page.',409);
-            if (in_array($status,['RESOLVED','CLOSED'],true) && $response==='') throw new DomainException('An Officer response is required to resolve or close feedback.');
+            if (($status==='RESOLVED' || $progress) && $response==='') throw new DomainException('Enter an Officer response.');
+            if ($progress && $response === $feedback['officer_response']) throw new DomainException('Enter a new progress response before saving.');
             $changed=$this->query('UPDATE complaint_feedback SET feedback_status=:status,officer_response=:response,
                 reviewed_by_officer_user_id=:officer,reviewed_at=CURRENT_TIMESTAMP WHERE feedback_id=:id AND feedback_status=:expected',
                 ['status'=>$status,'response'=>$response===''?null:$response,'officer'=>$officer,'id'=>$id,'expected'=>$expected]);

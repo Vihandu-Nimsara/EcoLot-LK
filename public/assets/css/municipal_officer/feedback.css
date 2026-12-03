@@ -13,11 +13,6 @@
     background: #D0FAE4;
 }
 
-.feedback-status.closed {
-    color: #6B7280;
-    background: #F3F4F6;
-}
-
 .feedback-table :is(th, td):last-child {
     width: 120px;
     text-align: center;

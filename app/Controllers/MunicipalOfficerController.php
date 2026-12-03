@@ -520,7 +520,8 @@ class MunicipalOfficerController extends Controller
             $filters[$key]=trim($_GET[$key]);
         }
         $filters['page']=$this->positiveInteger((string)$filters['page'],1000000);
-        $statuses=$module==='elots'?OfficerELot::STATUSES:OfficerFeedback::STATUSES;
+        if ($module === 'feedback' && $filters['status'] === 'CLOSED') $filters['status'] = 'RESOLVED';
+        $statuses=$module==='elots'?OfficerELot::STATUSES:[...OfficerFeedback::STATUSES, 'UNRESOLVED'];
         if ($filters['page']===null || !in_array($filters['sort'],['newest','oldest'],true)
             || ($filters['status']!=='' && !in_array($filters['status'],$statuses,true))
             || ($filters['type']!=='' && !in_array($filters['type'],OfficerFeedback::TYPES,true))
@@ -530,9 +531,6 @@ class MunicipalOfficerController extends Controller
             if ($filters['phase'] !== '' && !isset(OfficerELot::PHASES[$filters['phase']])) {
                 throw new InvalidArgumentException('Invalid E-Lot phase.');
             }
-        } else {
-            $filters['q'] = '';
-            $filters['sort'] = 'newest';
         }
         return $filters;
     }
@@ -576,13 +574,14 @@ class MunicipalOfficerController extends Controller
             http_response_code(400); echo $e->getMessage(); return;
         }
         $input=[];
-        foreach (['action','note','open','close','bid_id','handover_status','date','expected','status','response','expected_handover'] as $key) {
+        foreach (['action','note','open','close','bid_id','handover_status','date','expected','status','response','expected_handover','expected_feedback'] as $key) {
             if (!is_string($_POST[$key]??'')) { http_response_code(422); echo 'Form values must be text.'; return; }
             $input[$key]=$this->postString($key);
         }
         try {
             if ($module==='elots') (new OfficerELot())->act($number,(int)Auth::id(),$input);
-            else (new OfficerFeedback())->review($number,(int)Auth::id(),$input['expected'],$input['status'],$input['response']);
+            else (new OfficerFeedback())->review($number,(int)Auth::id(),$input['expected'],$input['status'],$input['response'],
+                $input['expected_feedback'],$input['action'],$input['note']);
         } catch (OutOfBoundsException $e) { http_response_code(404); echo 'Record not found.'; return;
         } catch (DomainException $e) { http_response_code($e->getCode()===409?409:422); $this->renderOfficerModule($module,[$e->getMessage()],$number); return;
         } catch (PDOException $e) { error_log('Officer module write failed: '.$e->getCode()); http_response_code(500); echo 'Update could not be saved. Reload and try again.'; return; }

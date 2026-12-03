@@ -51,7 +51,7 @@
                 }
             }
             const response = form.elements.response;
-            if (response) response.setCustomValidity(['RESOLVED','CLOSED'].includes(form.elements.status.value) && !response.value.trim() ? 'Enter an Officer response.' : '');
+            if (response) response.setCustomValidity((form.elements.status.value === 'RESOLVED' || (form.elements.status.value === 'IN_REVIEW' && form.elements.expected.value === 'IN_REVIEW')) && !response.value.trim() ? 'Enter an Officer response.' : '');
             if (!form.reportValidity() || dialog.open) return;
             pending = {form, trigger};
             opener = trigger;

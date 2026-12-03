@@ -18,7 +18,7 @@
                         </td>
                         <td role="cell"><?= $escape($feedback['public_name']) ?><small class="feedback-secondary-text"><?= $escape($feedback['submitted_at']) ?></small></td>
                         <td role="cell" class="scan-status"><span class="feedback-status <?= $escape(strtolower(str_replace('_', '-', $feedback['feedback_status']))) ?>" data-status="<?= $escape($feedback['feedback_status']) ?>"><?= $escape(OfficerFeedback::LABELS[$feedback['feedback_status']]) ?></span></td>
-                        <td role="cell" class="scan-action"><a class="secondary-btn" href="<?= $escape($link(['id' => $feedback['feedback_id']])) ?>#module-details"><?= $feedback['feedback_status'] === 'CLOSED' ? 'View Details' : 'Review Feedback' ?></a></td>
+                        <td role="cell" class="scan-action"><a class="secondary-btn" href="<?= $escape($link(['id' => $feedback['feedback_id']])) ?>#module-details"><?= $feedback['feedback_status'] === 'RESOLVED' ? 'View Details' : 'Review Feedback' ?></a></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -52,6 +52,11 @@
                     <details class="feedback-disclosure">
                         <summary>Related request #<?= (int) $feedback['request_id'] ?></summary>
                         <p class="feedback-secondary-text"><?= $escape($feedback['request_status']) ?> · SCH-<?= (int) $feedback['schedule_id'] ?> · <?= $escape($feedback['area_name']) ?> · <?= $escape($feedback['collection_date']) ?></p>
+                        <?php if ($feedback['submission_id'] !== null): ?>
+                            <a class="secondary-btn" href="<?= $escape($basePath . '/officer/collection-records?submission_id=' . (int)$feedback['submission_id'] . '#collection-details') ?>">View Collection Review</a>
+                        <?php else: ?>
+                            <a class="secondary-btn" href="<?= $escape($basePath . '/officer/area-schedules/' . (int)$feedback['schedule_id']) ?>">View Collection Schedule</a>
+                        <?php endif; ?>
                     </details>
                 <?php endif; ?>
 
@@ -59,14 +64,27 @@
                     <form class="feedback-review-form" method="post" action="<?= $escape($url . '/' . $feedback['feedback_id'] . '/review?' . http_build_query($filters)) ?>" data-officer-confirm="Save this feedback status and response?">
                         <input type="hidden" name="_csrf_token" value="<?= $escape($csrfToken) ?>">
                         <input type="hidden" name="expected" value="<?= $escape($feedback['feedback_status']) ?>">
+                        <input type="hidden" name="expected_feedback" value="<?= $escape(OfficerFeedback::version($feedback)) ?>">
                         <div class="form-group"><label for="feedback-status">Next status</label><select name="status" id="feedback-status">
-                            <?php foreach ($transitions as $status): ?><option value="<?= $escape($status) ?>" <?= $formValue('status') === $status ? 'selected' : '' ?>><?= $escape(OfficerFeedback::LABELS[$status]) ?></option><?php endforeach; ?>
+                            <?php foreach ($transitions as $status): ?><option value="<?= $escape($status) ?>" <?= $formValue('status') === $status ? 'selected' : '' ?>><?= $escape($status === $feedback['feedback_status'] ? 'Keep In Review and save progress' : OfficerFeedback::LABELS[$status]) ?></option><?php endforeach; ?>
                         </select></div>
                         <div class="form-group"><label for="feedback-response">Officer response</label><textarea id="feedback-response" name="response" rows="4" maxlength="2000" aria-describedby="feedback-response-help"><?= $escape($formValue('response', $feedback['officer_response'] ?? '')) ?></textarea>
-                            <small id="feedback-response-help" class="feedback-secondary-text">Required to resolve or close feedback.</small>
+                            <small id="feedback-response-help" class="feedback-secondary-text">Required to save progress or resolve feedback.</small>
                         </div>
                         <div class="feedback-form-actions"><button class="primary-btn" data-confirm-trigger disabled>Save Update</button></div>
                     </form>
+                    <?php if ($feedback['can_release']): ?>
+                        <details class="feedback-disclosure">
+                            <summary>Return to area queue</summary>
+                            <form class="feedback-review-form" method="post" action="<?= $escape($url . '/' . $feedback['feedback_id'] . '/review?' . http_build_query($filters)) ?>" data-officer-confirm="Return this feedback for another Officer in the area to pick up?">
+                                <input type="hidden" name="_csrf_token" value="<?= $escape($csrfToken) ?>">
+                                <input type="hidden" name="action" value="release">
+                                <input type="hidden" name="expected_feedback" value="<?= $escape(OfficerFeedback::version($feedback)) ?>">
+                                <div class="form-group"><label for="return-feedback-note">Reason (required)</label><textarea id="return-feedback-note" name="note" maxlength="500" required></textarea></div>
+                                <button class="secondary-btn" data-confirm-trigger disabled>Return to Area Queue</button>
+                            </form>
+                        </details>
+                    <?php endif; ?>
                     <noscript><p>Enable JavaScript to confirm feedback updates.</p></noscript>
                 <?php elseif ($feedback['officer_response'] !== null && $feedback['officer_response'] !== ''): ?>
                     <h3 class="feedback-response-title">Officer response</h3>

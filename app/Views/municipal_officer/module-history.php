@@ -11,6 +11,7 @@
 <?php else: ?>
 <p><?= $escape($before['status']??null) ?> → <?= $escape($after['status']??$after['lot_status']??null) ?></p>
 <?php if (isset($before['response'])): ?><p>Previous response: <?= $escape($before['response']) ?></p><?php endif; ?>
+<?php if (isset($after['return_note'])): ?><p>Returned to area queue: <?= $escape($after['return_note']) ?></p><?php endif; ?>
 <?php if (isset($after['response'])): ?><p>Response: <?= $escape($after['response']) ?></p><?php endif; ?>
 <?php if (isset($before['verification_note']) && $before['verification_note']!==($after['verification_note']??null)): ?><p>Previous Officer note: <?= $escape($before['verification_note']) ?></p><?php endif; ?>
 <?php if (isset($after['verification_note'])): ?><p>Officer note: <?= $escape($after['verification_note']) ?></p><?php endif; ?>
