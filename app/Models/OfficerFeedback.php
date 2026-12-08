@@ -76,10 +76,16 @@ final class OfficerFeedback extends Model
         return ['total'=>$total,'page'=>$page,'pages'=>$pages,'rows'=>$this->query($this->select().$where." ORDER BY f.submitted_at $sort,f.feedback_id $sort LIMIT 20 OFFSET $offset",$params)->fetchAll()];
     }
 
-    public function counts(int $officer): array
+    public function counts(int $officer, ?int $campaignId = null): array
     {
+        $params = $this->parameters($officer);
+        $campaign = '';
+        if ($campaignId !== null) {
+            $campaign = ' AND s.campaign_id = :campaign';
+            $params['campaign'] = $campaignId;
+        }
         $counts=array_fill_keys(self::STATUSES,0);
-        foreach ($this->query('SELECT f.feedback_status,COUNT(*) AS total'.$this->from().' WHERE '.$this->scope().' GROUP BY f.feedback_status',$this->parameters($officer))->fetchAll() as $row) {
+        foreach ($this->query('SELECT f.feedback_status,COUNT(*) AS total'.$this->from().' WHERE '.$this->scope().$campaign.' GROUP BY f.feedback_status',$params)->fetchAll() as $row) {
             $status = $row['feedback_status'] === 'CLOSED' ? 'RESOLVED' : $row['feedback_status'];
             $counts[$status] += (int) $row['total'];
         }
