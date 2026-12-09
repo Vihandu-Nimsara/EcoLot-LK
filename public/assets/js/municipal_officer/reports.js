@@ -64,10 +64,6 @@
             .map((element) => toNumber(requests[element.dataset.requestMetric]) || 0);
         const max = Math.max(0, ...values);
 
-        if (note && note.dataset.defaultText === undefined) {
-            note.dataset.defaultText = note.textContent.replace(/\s+/g, ' ').trim();
-        }
-
         page.querySelectorAll('[data-request-metric]').forEach((element) => {
             element.textContent = formatCount(requests[element.dataset.requestMetric]);
         });
@@ -82,7 +78,7 @@
         if (note) {
             note.textContent = max === 0
                 ? 'No requests are recorded for this campaign.'
-                : `${note.dataset.defaultText} Longest bar = ${plural(max, 'request')}.`;
+                : `${note.textContent.replace(/\s+/g, ' ').trim()} Longest bar = ${plural(max, 'request')}.`;
         }
     };
 

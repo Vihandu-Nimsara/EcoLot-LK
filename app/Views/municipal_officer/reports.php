@@ -43,7 +43,7 @@ $feedbackUrl = $escape($basePath . '/officer/feedback');
         <p class="rp-noscript">Enable JavaScript to display the report.</p>
     </noscript>
 
-    <div class="rp-report" data-report-region>
+    <div class="rp-report">
 
         <div class="rp-context">
             <div>
@@ -52,7 +52,7 @@ $feedbackUrl = $escape($basePath . '/officer/feedback');
             </div>
         </div>
 
-        <section class="rp-kpis" aria-label="Key figures">
+        <section aria-label="Key figures">
             <dl class="rp-kpi-grid">
                 <div class="report-summary-card rp-kpi rp-kpi--key">
                     <dt class="summary-label">Verified Collections</dt>
@@ -97,7 +97,7 @@ $feedbackUrl = $escape($basePath . '/officer/feedback');
                     </div>
                 </div>
 
-                <ul class="rp-bars" data-request-bars>
+                <ul class="rp-bars">
                     <li class="rp-bar-row">
                         <span class="rp-bar-label">Submitted</span>
                         <span class="rp-bar-track" aria-hidden="true"><span class="rp-bar-fill" data-request-fill="submitted"></span></span>
