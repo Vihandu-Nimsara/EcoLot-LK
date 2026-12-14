@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 row.hidden = !row.dataset.search.toLowerCase().includes(search.value.trim().toLowerCase()) || (category.value !== '' && row.dataset.category !== category.value) || (coverage.value !== '' && row.dataset.coverage !== coverage.value);
                 if (!row.hidden) count++;
             }
-            root.querySelector('[data-rr-count]').textContent = `${count} items`;
+            root.querySelector('[data-rr-count]').textContent = `${count} ${count === 1 ? "item" : "items"}`;
             root.querySelector('[data-rr-empty]').hidden = count !== 0;
         };
         search.addEventListener('input', filter);
@@ -36,7 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const effective = active && levels.indexOf(level) > levels.indexOf(form.dataset.default) ? level : form.dataset.default;
         const review = effective === 'HIGH' || form.dataset.policy === 'REVIEW_REQUIRED';
         const lower = levels.indexOf(effective) < levels.indexOf(form.dataset.before);
-        form.elements.confirm_reduction.required = lower;
+        const confirmation = form.elements.confirm_reduction;
+        confirmation.required = lower;
+        confirmation.closest("label").hidden = !lower;
+        if (!lower) confirmation.checked = false;
         form.querySelector('[data-rr-preview]').textContent = `Effective risk: ${effective}. ${review ? 'Officer review required.' : 'Normal pickup eligible, subject to other items and checks.'}${lower ? ' This reduces the current effective risk; confirmation is required.' : ''}`;
     };
     form.addEventListener('change', update); update();

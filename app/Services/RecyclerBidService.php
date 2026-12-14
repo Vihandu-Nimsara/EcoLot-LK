@@ -118,13 +118,13 @@ final class RecyclerBidService
             ['SELECT user_id FROM authorized_recyclers WHERE user_id = ? FOR UPDATE', [$userId]],
             ['SELECT license_id FROM recycler_licenses WHERE recycler_user_id = ? FOR UPDATE', [$userId]],
             ['SELECT recycler_user_id FROM recycler_capabilities WHERE recycler_user_id = ? AND category_id = ? FOR UPDATE', [$userId, $lot['category_id']]],
-            ['SELECT ri.request_item_id FROM e_lot_items eli JOIN collection_record_items cri ON cri.record_item_id = eli.record_item_id JOIN request_items ri ON ri.request_item_id = cri.request_item_id WHERE eli.e_lot_id = ? FOR UPDATE', [$lot['e_lot_id']]],
         ];
         foreach ($queries as [$sql, $parameters]) {
             $statement = $this->db->prepare($sql);
             $statement->execute($parameters);
             $statement->fetchAll();
         }
+        ELotSourceRisk::lock($this->db, (int) $lot['e_lot_id']);
     }
 
     private function transaction(callable $action): int

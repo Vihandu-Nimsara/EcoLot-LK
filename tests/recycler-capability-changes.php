@@ -17,7 +17,9 @@ if(($argv[1]??'')==='--worker'){
  try{if($argv[2]==='review'){(new RecyclerCapabilityChangeService($db))->review($owner,$admin,$target,'APPROVE','Concurrent evidence review');echo "APPROVED\n";}else{(new RecyclerBidService($db))->placeBid($owner,$target,'1500');echo "BID\n";}}
  catch(DomainException|RuntimeException $error){echo "BLOCKED\n";}exit;
 }
-require APP_ROOT.'/tests/support/RecyclerProfileFixture.php';$checks=0;$keep=null;$tempFiles=[];
+require APP_ROOT.'/tests/support/RecyclerProfileFixture.php';
+require __DIR__.'/support/RecyclerLotFixture.php';
+$checks=0;$keep=null;$tempFiles=[];
 $check=static function(bool $ok,string $why)use(&$checks):void{if(!$ok)throw new RuntimeException($why);$checks++;};
 $deny=static function(callable $fn,string $why)use($check):void{try{$fn();}catch(DomainException|InvalidArgumentException|RuntimeException $error){$check(true,$why);return;}throw new RuntimeException('Expected denial: '.$why);};
 $q=static function(string $sql,array $args=[])use($db):PDOStatement{$s=$db->prepare($sql);$s->execute($args);return $s;};
@@ -98,6 +100,7 @@ try{
    $q("UPDATE request_items SET applied_risk_level='HIGH' WHERE request_item_id=?",[$f['requestItem']]);$q("UPDATE collection_record_items SET actual_risk_level='HIGH' WHERE request_item_id=?",[$f['requestItem']]);
    $q('UPDATE e_lots SET bidding_close_at=CURRENT_TIMESTAMP-INTERVAL 1 MINUTE WHERE e_lot_id=?',[$lot]);$login($owner);$deny(fn()=>$s->submit($owner,$deactivate),'Closed bidding awaiting award still outstanding');
    $q("UPDATE recycler_bids SET bid_status='WINNING',reviewed_by_officer_user_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE bid_id=?",[$f['users']['officer'],$bid]);$q("UPDATE e_lots SET lot_status='AWARDED' WHERE e_lot_id=?",[$lot]);
+   $deny(fn()=>$s->submit($owner,$deactivate),'Winning bid with unrecorded handover blocks deactivation');
    $q('INSERT INTO handover_records(winning_bid_id,recorded_by_officer_user_id) VALUES(?,?)',[$bid,$f['users']['officer']]);$deny(fn()=>$s->submit($owner,$deactivate),'Winning bid/incomplete handover blocks reduction');
    foreach(['SCHEDULED', 'PENDING'] as $status){$q('UPDATE handover_records SET handover_status=? WHERE winning_bid_id=?',[$status,$bid]);$deny(fn()=>$s->submit($owner,$deactivate),'Outstanding handover state blocks reduction');}
    $q("UPDATE handover_records SET handover_status='COMPLETED',handover_date=CURRENT_TIMESTAMP WHERE winning_bid_id=?",[$bid]);$pending=$s->submit($owner,$deactivate);$before=$getCap();$check($before['capability_status']==='APPROVED','Pending DEACTIVATE keeps current capability');
@@ -118,6 +121,7 @@ try{
    $db->commit();$results=[];foreach($workers as [$p,$pipes]){$results[]=trim(stream_get_contents($pipes[1]));$err=stream_get_contents($pipes[2]);$check(proc_close($p)===0 && $err==='','Concurrent worker clean');}$check(count(array_filter($results,fn($r)=>$r==='APPROVED'))===1,'Exactly one concurrent decision succeeds');
    // A new bid racing with a reduction must not both commit successfully.
    $q("INSERT INTO e_lots(lot_code,created_by_collector_user_id,category_id,title,lot_status,verified_by_officer_user_id,verified_at,bidding_open_at,bidding_close_at) SELECT CONCAT(lot_code,'-race'),created_by_collector_user_id,category_id,title,'OPEN_FOR_BIDDING',verified_by_officer_user_id,verified_at,CURRENT_TIMESTAMP-INTERVAL 1 DAY,CURRENT_TIMESTAMP+INTERVAL 7 DAY FROM e_lots WHERE e_lot_id=?",[$lot]);$raceLot=(int)$db->lastInsertId();
+   addRecyclerLotSource($db,$lot,$raceLot);
    $login($owner);$raceRequest=$s->submit($owner,$deactivate);$workers=[];$db->beginTransaction();$q('SELECT user_id FROM users WHERE user_id=? FOR UPDATE',[$owner]);
    foreach([['review',$raceRequest],['bid',$raceLot]] as [$action,$target]){$p=proc_open([PHP_BINARY,'-d','session.save_path=/tmp',__FILE__,'--worker',$action,(string)$owner,(string)$admin,(string)$target],[0=>['file','/dev/null','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,$env);$check(trim(fgets($pipes[1]))==='READY','Bid/reduction worker ready');$workers[]=[$p,$pipes];}
    $db->commit();$results=[];foreach($workers as [$p,$pipes]){$results[]=trim(stream_get_contents($pipes[1]));$err=stream_get_contents($pipes[2]);$check(proc_close($p)===0 && $err==='','Bid/reduction worker clean');}$check(!($results[0]==='APPROVED' && $results[1]==='BID'),'Concurrent new bid and deactivation cannot both succeed');$check(in_array('APPROVED',$results,true) || in_array('BID',$results,true),'Concurrent operations preserve progress: one legitimate action commits');$check(in_array($results[0],['APPROVED','BLOCKED'],true) && in_array($results[1],['BID','BLOCKED'],true),'Race returns controlled outcomes');

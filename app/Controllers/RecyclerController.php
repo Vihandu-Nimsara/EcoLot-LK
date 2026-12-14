@@ -39,8 +39,11 @@ class RecyclerController extends Controller
     {
         Auth::requireRole('RECYCLER');
         $this->readPage(function (): void {
+            $userId = (int) Auth::id();
+            $lots = (new ELot())->eligibleForRecycler($userId);
             $this->view('recycler/eligible_e-lots', ['currentPage' => 'eligible-e-lots',
-                'lots' => (new ELot())->eligibleForRecycler((int) Auth::id())]);
+                'lots' => $lots,
+                'compliance' => $lots ? null : (new AuthorizedRecycler())->dashboardCompliance($userId)]);
         });
     }
 
@@ -53,7 +56,8 @@ class RecyclerController extends Controller
             $model = new ELot();
             $lot = $model->findVisibleForRecycler($lotId, (int) Auth::id());
             if (!$lot) { http_response_code(404); echo '404 E-Lot not found'; return; }
-            $this->view('recycler/e_lot_details', ['currentPage' => 'eligible-e-lots',
+            $this->view('recycler/e_lot_details', [
+                'currentPage' => ($_GET['from'] ?? '') === 'my-bids' && $lot['bid_id'] ? 'my-bids' : 'eligible-e-lots',
                 'lot' => $lot, 'suggestedAmount' => RecyclerBidService::suggestedAmount($lot['highest_amount']), 'items' => $model->itemDetails($lotId)]);
         });
     }
@@ -193,7 +197,7 @@ class RecyclerController extends Controller
             };
             if ($result['success'] && $action === 'contact') {
                 $user = (new User())->find($owner);
-                Session::put('auth_user', ['id'=>$owner,'role'=>'RECYCLER','name'=>$user['full_name']]);
+                Session::put('auth_user', array_replace(Auth::user() ?? [], ['name' => $user['full_name']]));
             }
             if ($result['success'] && $action === 'verify') {
                 Session::regenerate();
@@ -338,32 +342,24 @@ class RecyclerController extends Controller
     public function reports(): void
     {
         Auth::requireRole('RECYCLER');
-        $this->readPage(function (): void {
-            $this->view('recycler/reports', $this->reportingData((int) Auth::id()) + ['currentPage' => 'reports']);
-        });
+        try {
+            $range = ReportRange::fromQuery($_GET);
+            $data = $this->reportingData((int) Auth::id(), $range);
+        } catch (InvalidArgumentException $error) {
+            http_response_code(422);
+            $this->view('recycler/reports', ['currentPage' => 'reports', 'reportError' => $error->getMessage()]);
+            return;
+        } catch (PDOException $error) {
+            http_response_code(503);
+            error_log('Recycler reporting data unavailable');
+            $this->view('recycler/reports', ['currentPage' => 'reports', 'reportError' => 'Report data is temporarily unavailable.']);
+            return;
+        }
+        $this->view('recycler/reports', $data + ['currentPage' => 'reports', 'range' => $range]);
     }
 
-    /** Current records, not an audit log: no revision or withdrawal times are inferred. */
-    private function reportingData(int $userId): array
+    private function reportingData(int $userId, ?ReportRange $range = null): array
     {
-        $model = new RecyclerBid();
-        $bids = $model->listForRecycler($userId);
-        $awards = $model->listWinningForRecycler($userId);
-        $statuses = array_count_values(array_column($bids, 'bid_status'));
-        return [
-            'bidCount' => count($bids),
-            'submittedCount' => $statuses['SUBMITTED'] ?? 0,
-            'wonCount' => $statuses['WINNING'] ?? 0,
-            'rejectedCount' => $statuses['REJECTED'] ?? 0,
-            'withdrawnCount' => $statuses['WITHDRAWN'] ?? 0,
-            'awardedCount' => count($awards),
-            // Only recorded pending/scheduled handovers are counted as awaiting.
-            'awaitingCount' => count(array_filter($awards, static fn (array $award): bool =>
-                in_array($award['handover_status'], ['PENDING', 'SCHEDULED'], true))),
-            'handedCount' => count(array_filter($awards, static fn (array $award): bool =>
-                $award['handover_status'] === 'COMPLETED')),
-            'recentBids' => array_slice($bids, 0, 5),
-            'recentAwards' => array_slice($awards, 0, 5),
-        ];
+        return (new RecyclerReport())->forOwner($userId, $range ?? ReportRange::fromQuery([]));
     }
 }

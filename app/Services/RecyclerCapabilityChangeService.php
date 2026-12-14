@@ -114,10 +114,9 @@ final class RecyclerCapabilityChangeService
             WHERE b.recycler_user_id=? AND l.category_id=? AND (
                 (b.bid_status='SUBMITTED' AND l.lot_status NOT IN ('CANCELLED','REJECTED'))
                 OR (b.bid_status='WINNING' AND (h.handover_status IS NULL OR h.handover_status IN ('PENDING','SCHEDULED'))))";
-        if($highRiskOnly)$sql.=" AND (NOT EXISTS(SELECT 1 FROM e_lot_items i WHERE i.e_lot_id=l.e_lot_id)
-            OR EXISTS(SELECT 1 FROM e_lot_items i JOIN collection_record_items ci ON ci.record_item_id=i.record_item_id
-                JOIN request_items ri ON ri.request_item_id=ci.request_item_id WHERE i.e_lot_id=l.e_lot_id
-                AND (ri.applied_risk_level='HIGH' OR ci.actual_risk_level='HIGH')))";
+        if ($highRiskOnly) {
+            $sql .= ' AND (NOT (' . ELotSourceRisk::validSql() . ') OR ' . ELotSourceRisk::highSql() . ')';
+        }
         return $this->query($sql.' ORDER BY l.e_lot_id,b.bid_id'.($lock?' FOR UPDATE':''),[$owner,$category])->fetchAll(PDO::FETCH_ASSOC);
     }
 

@@ -83,6 +83,16 @@ class AuthController extends Controller
 
         $role = (string) $user['role'];
 
+        // Never allow staff accounts requiring first-login setup onto a dashboard.
+        // Legacy staff creation may set this flag without an activation flow;
+        // verified admin recovery is required for those accounts.
+        if (in_array($role, ['MUNICIPAL_OFFICER', 'COLLECTOR'], true)
+            && (int) ($user['must_change_password'] ?? 0) === 1) {
+            http_response_code(403);
+            $this->renderLogin('Staff account setup is required. Use your one-time activation instructions or contact the administrator.', $rawMobile);
+            return;
+        }
+
         if ($role === 'RECYCLER') {
             $recycler = (new AuthorizedRecycler())->findByUserId((int) $user['user_id']);
             $verificationStatus = $recycler['verification_status'] ?? 'PENDING';
@@ -127,6 +137,7 @@ class AuthController extends Controller
             'id' => (int) $user['user_id'],
             'name' => (string) $user['full_name'],
             'role' => $role,
+            'auth_version' => (string) $user['auth_version'],
         ]);
         Csrf::regenerate();
         $this->redirect($dashboardPath);
@@ -136,6 +147,37 @@ class AuthController extends Controller
     {
         return in_array($user['role'] ?? null, ['PUBLIC_USER', 'RECYCLER'], true)
             && ($user['mobile_verified_at'] ?? null) === null;
+    }
+
+    /** Only expose a configured Google Form. Unset or unsafe URLs are not rendered. */
+    private function staffApplicationFormUrl(): ?string
+    {
+        $url = getenv('ECOLOT_STAFF_APPLICATION_FORM_URL');
+        if (!is_string($url) || $url === '' || strlen($url) > 2048
+            || preg_match('/[\x00-\x20\x7f]/', $url) === 1) {
+            return null;
+        }
+        $parts = parse_url($url);
+        if (!is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
+            || isset($parts['fragment'])) {
+            return null;
+        }
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = (string) ($parts['path'] ?? '');
+        $query = (string) ($parts['query'] ?? '');
+        if ($query !== '' && preg_match('/^usp=[A-Za-z0-9_-]+$/D', $query) !== 1) {
+            return null;
+        }
+        if ($host === 'forms.gle' && $query === ''
+            && preg_match('~^/[A-Za-z0-9_-]+/?$~D', $path) === 1) {
+            return $url;
+        }
+        if ($host === 'docs.google.com'
+            && preg_match('~^/forms/d/(?:e/)?[A-Za-z0-9_-]+/viewform/?$~D', $path) === 1) {
+            return $url;
+        }
+        return null;
     }
 
     private function renderLogin(
@@ -148,6 +190,7 @@ class AuthController extends Controller
             'error' => $error,
             'success' => Session::pullFlash('auth_success'),
             'oldMobile' => $oldMobile,
+            'staffApplicationFormUrl' => $this->staffApplicationFormUrl(),
         ]);
     }
 

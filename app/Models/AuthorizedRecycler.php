@@ -75,10 +75,40 @@ final class AuthorizedRecycler extends Model
         )->fetchAll();
     }
 
-    public function verificationList(): array
+    public const VERIFICATION_STATES = ['PENDING', 'VERIFIED', 'REJECTED', 'SUSPENDED'];
+
+    public function verificationList(array $input): array
     {
-    return $this->query(
-        "SELECT
+        $status = is_string($input['status'] ?? null) ? strtoupper($input['status']) : '';
+        $status = in_array($status, self::VERIFICATION_STATES, true) ? $status : '';
+        $q = AdminDirectoryPage::searchTerm($input['q'] ?? null);
+        $from = " FROM authorized_recyclers r
+        JOIN users u
+            ON u.user_id = r.user_id
+        LEFT JOIN recycler_licenses l
+            ON l.license_id = (
+                SELECT l2.license_id
+                FROM recycler_licenses l2
+                WHERE l2.recycler_user_id = r.user_id
+                ORDER BY l2.submitted_at DESC, l2.license_id DESC
+                LIMIT 1
+            )";
+        $params = [];
+        $where = ' WHERE 1';
+        if ($status !== '') {
+            $where .= ' AND r.verification_status = ?';
+            $params[] = $status;
+        }
+        if ($q !== '') {
+            $where .= " AND (r.company_name LIKE ? ESCAPE '!' OR u.full_name LIKE ? ESCAPE '!'
+                OR l.license_number LIKE ? ESCAPE '!')";
+            array_push($params, ...array_fill(0, 3, AdminDirectoryPage::pattern($q)));
+        }
+        $total = (int) $this->query('SELECT COUNT(*)' . $from . $where, $params)->fetchColumn();
+        $page = AdminDirectoryPage::window($total, $input['page'] ?? 1);
+        $offset = ($page['page'] - 1) * AdminDirectoryPage::SIZE;
+        $limit = AdminDirectoryPage::SIZE;
+        $rows = $this->query("SELECT
             r.user_id AS recycler_id,
             r.company_name,
             r.business_address,
@@ -89,20 +119,9 @@ final class AuthorizedRecycler extends Model
             u.email,
             u.mobile_number AS phone,
             l.license_number AS license_no,
-            l.expiry_date AS license_expiry
-        FROM authorized_recyclers r
-        JOIN users u
-            ON u.user_id = r.user_id
-        LEFT JOIN recycler_licenses l
-            ON l.license_id = (
-                SELECT l2.license_id
-                FROM recycler_licenses l2
-                WHERE l2.recycler_user_id = r.user_id
-                ORDER BY l2.submitted_at DESC, l2.license_id DESC
-                LIMIT 1
-            )
-        ORDER BY r.submitted_at DESC"
-    )->fetchAll();
+            l.expiry_date AS license_expiry" . $from . $where
+            . " ORDER BY r.submitted_at DESC, r.user_id DESC LIMIT $limit OFFSET $offset", $params)->fetchAll();
+        return $page + ['rows' => $rows, 'filters' => compact('q', 'status')];
     }
 
     public function verificationDetails(int $recyclerId): ?array

@@ -65,19 +65,35 @@ final class OfficerELot extends Model
         if ($filters['status'] !== '') { $where.=' AND l.lot_status=:status'; $params['status']=$filters['status']; }
         $phase = $filters['phase'] ?? '';
         if ($phase === 'handover') $where .= " AND l.lot_status = 'AWARDED'";
-        if (in_array($phase, ['award', 'no_winner'], true)) {
-            $where .= " AND l.lot_status = 'OPEN_FOR_BIDDING' AND l.bidding_close_at <= CURRENT_TIMESTAMP";
-            $where .= ($phase === 'award' ? ' AND EXISTS' : ' AND NOT EXISTS')
-                . " (SELECT 1 FROM recycler_bids b WHERE b.e_lot_id=l.e_lot_id AND b.bid_status='SUBMITTED'
-                    AND " . $this->eligibilitySql() . ")";
-        }
         if ($filters['category'] !== '') { $where.=' AND l.category_id=:category'; $params['category']=$filters['category']; }
         if ($filters['q'] !== '') { $where.=" AND (l.lot_code LIKE :code ESCAPE '!' OR l.title LIKE :title ESCAPE '!')"; $params['code']=$params['title']='%'.str_replace(['!','%','_'],['!!','!%','!_'],$filters['q']).'%'; }
-        $total=(int)$this->query('SELECT COUNT(*) FROM e_lots l WHERE '.$this->scope().$where,$params)->fetchColumn();
         $sort=$filters['sort']==='oldest' ? 'ASC' : 'DESC';
-        $pages=max(1,(int)ceil($total/20)); $page=min($filters['page'],$pages);
-        $offset=($page-1)*20;
-        $rows=$this->query($this->select().$where." ORDER BY l.created_at $sort, l.e_lot_id $sort LIMIT 20 OFFSET $offset",$params)->fetchAll();
+        $order=" ORDER BY l.created_at $sort, l.e_lot_id $sort";
+        if (in_array($phase, ['award', 'no_winner'], true)) {
+            $where .= " AND l.lot_status = 'OPEN_FOR_BIDDING' AND l.bidding_close_at <= CURRENT_TIMESTAMP";
+            $rows=$this->query($this->select().$where.$order,$params)->fetchAll();
+            $candidates=$this->query("SELECT l.e_lot_id, l.category_id, b.recycler_user_id,
+                (".ELotSourceRisk::highSql().") AS scope_high_risk
+                FROM e_lots l JOIN recycler_bids b ON b.e_lot_id=l.e_lot_id
+                WHERE ".$this->scope().$where." AND b.bid_status='SUBMITTED' AND ".$this->eligibilitySql(),$params)->fetchAll();
+            $eligibleLots=[];
+            foreach ($candidates as $candidate) {
+                $id=(int)$candidate['e_lot_id'];
+                if (!isset($eligibleLots[$id]) && $this->candidateHasScope($candidate, (int)$candidate['category_id'])) {
+                    $eligibleLots[$id]=true;
+                }
+            }
+            $rows=array_values(array_filter($rows, static fn(array $lot): bool =>
+                isset($eligibleLots[(int)$lot['e_lot_id']]) === ($phase === 'award')));
+            $total=count($rows);
+            $pages=max(1,(int)ceil($total/20)); $page=min($filters['page'],$pages);
+            $rows=array_slice($rows,($page-1)*20,20);
+        } else {
+            $total=(int)$this->query('SELECT COUNT(*) FROM e_lots l WHERE '.$this->scope().$where,$params)->fetchColumn();
+            $pages=max(1,(int)ceil($total/20)); $page=min($filters['page'],$pages);
+            $offset=($page-1)*20;
+            $rows=$this->query($this->select().$where.$order." LIMIT 20 OFFSET $offset",$params)->fetchAll();
+        }
         return ['rows'=>$rows,'total'=>$total,'page'=>$page,'pages'=>$pages];
     }
 
@@ -133,9 +149,22 @@ final class OfficerELot extends Model
         }
         $eligibilityReason .= ' ELSE NULL END';
         $lot['bids']=$this->query("SELECT b.*, r.company_name, u.full_name AS recycler_name,
-            (".$this->eligibilitySql().") AS eligible, $eligibilityReason AS eligibility_reason
+            (".$this->eligibilitySql().") AS eligible, $eligibilityReason AS eligibility_reason,
+            (".ELotSourceRisk::highSql().") AS scope_high_risk
             FROM recycler_bids b JOIN e_lots l ON l.e_lot_id=b.e_lot_id JOIN authorized_recyclers r ON r.user_id=b.recycler_user_id
             JOIN users u ON u.user_id=b.recycler_user_id WHERE b.e_lot_id=:id ORDER BY b.submitted_at,b.bid_id",['id'=>$id])->fetchAll();
+        foreach ($lot['bids'] as &$bid) {
+            if (!$bid['eligible']) {
+                $bid['eligibility_reason'] ??= 'The current licence, capability or verified lot sources do not meet the eligibility requirements.';
+            } elseif (!$this->candidateHasScope($bid, (int)$lot['category_id'])) {
+                $bid['eligible'] = false;
+                $bid['eligibility_reason'] = 'The current CEA licence lacks verified scope or supporting documentation for this lot.';
+            } else {
+                $bid['eligibility_reason'] = null;
+            }
+            unset($bid['scope_high_risk']);
+        }
+        unset($bid);
         $lot['handover']=$this->query("SELECT h.*, r.company_name, reviewer.full_name AS officer_name
             FROM handover_records h JOIN recycler_bids b ON b.bid_id=h.winning_bid_id
             JOIN authorized_recyclers r ON r.user_id=b.recycler_user_id
@@ -213,15 +242,24 @@ final class OfficerELot extends Model
 
     private function eligibilitySql(): string
     {
-        return '(' . implode(' AND ', $this->eligibilityChecks()) . ')';
+        return ELotRecyclerAuthorization::sql('b.recycler_user_id');
     }
 
     private function eligible(array $lot, int $recycler): bool
     {
         // Unlike bid submission, award eligibility must remain evaluable after the deadline.
-        return (bool)$this->query('SELECT '.$this->eligibilitySql().' FROM e_lots l
-            JOIN recycler_bids b ON b.e_lot_id=l.e_lot_id WHERE l.e_lot_id=:lot AND b.recycler_user_id=:recycler',
-            ['lot'=>$lot['e_lot_id'],'recycler'=>$recycler])->fetchColumn();
+        $row = $this->query('SELECT b.recycler_user_id, (' . ELotSourceRisk::highSql() . ') AS scope_high_risk FROM e_lots l
+            JOIN recycler_bids b ON b.e_lot_id = l.e_lot_id
+            WHERE l.e_lot_id = :lot AND b.recycler_user_id = :recycler AND ' . $this->eligibilitySql(),
+            ['lot' => $lot['e_lot_id'], 'recycler' => $recycler])->fetch();
+        return $row && $this->candidateHasScope($row, (int)$lot['category_id']);
+    }
+
+    private function candidateHasScope(array $candidate, int $category): bool
+    {
+        return ELotRecyclerAuthorization::hasMatchingScope(
+            $this->db, (int)$candidate['recycler_user_id'], $category, (bool)$candidate['scope_high_risk']
+        );
     }
 
     private function lockSubmittedBidderEligibility(int $lotId): void
@@ -239,9 +277,17 @@ final class OfficerELot extends Model
 
     private function highestEligibleBid(int $id): ?string
     {
-        $amount = $this->query("SELECT MAX(b.bid_amount) FROM recycler_bids b JOIN e_lots l ON l.e_lot_id=b.e_lot_id
-            WHERE l.e_lot_id=:id AND b.bid_status='SUBMITTED' AND " . $this->eligibilitySql(), ['id'=>$id])->fetchColumn();
-        return $amount === null ? null : (string) $amount;
+        $candidates = $this->query("SELECT b.recycler_user_id, b.bid_amount, l.category_id,
+            (".ELotSourceRisk::highSql().") AS scope_high_risk
+            FROM recycler_bids b JOIN e_lots l ON l.e_lot_id=b.e_lot_id
+            WHERE l.e_lot_id=:id AND b.bid_status='SUBMITTED' AND ".$this->eligibilitySql().
+            " ORDER BY b.bid_amount DESC", ['id'=>$id])->fetchAll();
+        foreach ($candidates as $candidate) {
+            if ($this->candidateHasScope($candidate, (int)$candidate['category_id'])) {
+                return (string)$candidate['bid_amount'];
+            }
+        }
+        return null;
     }
 
     public static function dateTime(string $value): string

@@ -26,7 +26,7 @@ foreach ($items as $item) {
     </div>
     <div class="rr-layout">
         <section class="risk-card rr-catalogue">
-            <div class="risk-card-header"><div><h2>E-Waste Items</h2><p><?= $e($counts['profiles']) ?> items with active rules</p></div></div>
+            <div class="risk-card-header"><div><h2>E-Waste Items</h2><p><?= $e($counts['profiles']) ?> <?= (int) $counts['profiles'] === 1 ? 'item' : 'items' ?> with active rules</p></div></div>
             <div class="rr-filters">
                 <label for="rr-search">Search items</label><input type="search" id="rr-search" placeholder="Item name or category" data-rr-search>
                 <label for="rr-category">Category</label><select id="rr-category" data-rr-category><option value="">All categories</option><?php foreach ($categories as $id=>$name): ?><option value="<?= $e($id) ?>"><?= $e($name) ?></option><?php endforeach; ?></select>
@@ -62,7 +62,7 @@ foreach ($items as $item) {
                 <p class="rr-muted">Guidance is stored for reference in this Admin page; it is not an automated rejection rule or currently displayed in Officer/Collector screens. Actual item handling requires approved safety guidance.</p>
                 <?php if ($eligible && in_array($editCondition,$conditions,true)): $rule = $selected['rules'][$editCondition] ?? null; $initialRisk = $rule['risk_level'] ?? ''; ?>
                 <dialog class="rr-drawer" data-rr-dialog open aria-labelledby="rr-dialog-title">
-                    <div class="rr-dialog-header"><h2 id="rr-dialog-title"><?= $rule?'Edit':'Set' ?> Risk Rule</h2><a class="table-action-btn" href="<?= $e($url.'?item='.$itemId) ?>" aria-label="Close rule editor">Close</a></div>
+                    <div class="rr-dialog-header"><h2 id="rr-dialog-title"><?= $rule?'Edit':'Set' ?> Risk Rule</h2><a class="action-btn workspace-neutral-action" href="<?= $e($url.'?item='.$itemId) ?>" aria-label="Close rule editor">Close</a></div>
                     <p><?= $e($selected['item_name']) ?> · <?= $e(ucfirst(strtolower($editCondition))) ?></p>
                     <p class="rr-muted">Default risk: <?= $e($default) ?>. Condition and item are fixed.</p>
                     <form method="post" action="<?= $e($url.'/'.$itemId.'/'.$editCondition) ?>" class="rr-form" data-rr-form data-default="<?= $e($default) ?>" data-policy="<?= $e($selected['collection_status']) ?>" data-before="<?= $e(AdminRiskRuleService::effective($default,$rule)) ?>">
@@ -72,7 +72,7 @@ foreach ($items as $item) {
                         <label for="rr-status">Rule status</label><select id="rr-status" name="rule_status"><option value="INACTIVE" <?= ($rule['rule_status']??'INACTIVE')==='INACTIVE'?'selected':'' ?>>Inactive (use default)</option><option value="ACTIVE" <?= ($rule['rule_status']??'')==='ACTIVE'?'selected':'' ?>>Active</option></select>
                         <div class="rr-preview" aria-live="polite" data-rr-preview>Choose risk level and status to preview the result.</div>
                         <label class="rr-confirm"><input type="checkbox" name="confirm_reduction" value="1"> I confirm any reduction of the effective risk is supported by approved safety guidance.</label>
-                        <div class="rr-dialog-actions"><a class="table-action-btn" href="<?= $e($url.'?item='.$itemId) ?>">Cancel</a><button class="create-rule-btn" type="submit">Save Rule</button></div>
+                        <div class="rr-dialog-actions"><a class="action-btn workspace-neutral-action" href="<?= $e($url.'?item='.$itemId) ?>">Cancel</a><button class="create-rule-btn" type="submit">Save Rule</button></div>
                     </form>
                 </dialog>
                 <?php endif; ?>

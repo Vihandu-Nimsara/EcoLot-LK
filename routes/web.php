@@ -5,6 +5,8 @@ return static function (Router $router, array $app): void {
     $router->get('/', 'HomeController@index');
     $router->get('/login', 'AuthController@login');
     $router->post('/login', 'AuthController@submitLogin');
+    $router->get('/staff/activate', 'StaffActivationController@show');
+    $router->post('/staff/activate', 'StaffActivationController@submit');
     $router->post('/logout', 'AuthController@logout');
 
     $router->get('/register', 'RegistrationController@index');
@@ -111,6 +113,13 @@ return static function (Router $router, array $app): void {
 
     $router->group('/admin', static function (Router $router): void {
         $router->get('/users', 'AdminController@Users');
+        $router->get('/staff/{id}', 'AdminStaffController@show');
+        $router->post('/staff/{id}', 'AdminStaffController@submit');
+        $router->post('/staff-requests/{id}/review', 'AdminController@reviewStaffRequest');
+        $router->post('/staff-requests/{id}/provision', 'AdminController@provisionStaffRequest');
+        $router->get('/staff-requests/{id}/provision-readiness', 'AdminController@staffProvisionReadiness');
+        $router->get('/staff-requests/{id}/activation-management', 'AdminStaffActivationController@show');
+        $router->post('/staff-requests/{id}/activation-management', 'AdminStaffActivationController@submit');
         $router->get('/recycler-verification', 'AdminController@recyclerVerification');
         $router->get('/recycler-verification/{id}', 'AdminController@recyclerDetails');
         $router->post('/recycler-verification/{id}/review', 'AdminController@reviewRecycler');

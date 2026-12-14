@@ -17,6 +17,11 @@ const run = args => execFileSync(php, ['-d',`session.save_path=${os.tmpdir()}`,.
     fs.copyFileSync(path.join(root,'tests/browser-router.php'),path.join(appRoot,'tests/browser-router.php'));
     let server, browser; let output='';
     try {
+        for (const relative of fixture.documents) {
+            const target = path.join(appRoot, 'storage', relative);
+            fs.mkdirSync(path.dirname(target), {recursive:true});
+            fs.copyFileSync(path.join(root, 'storage', relative), target);
+        }
         const listener=require('node:net').createServer(); await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));
         const port=listener.address().port; await new Promise(resolve=>listener.close(resolve)); const base=`http://127.0.0.1:${port}`;
         server=spawn(php,['-d',`session.save_path=${temp}`,'-S',`127.0.0.1:${port}`,'-t','public','tests/browser-router.php'],{cwd:appRoot,env:{...process.env,DB_DATABASE:fixture.database,APP_BASE_PATH:'',APP_DEBUG:'true'}});
@@ -145,6 +150,7 @@ const run = args => execFileSync(php, ['-d',`session.save_path=${os.tmpdir()}`,.
         console.log('PASS: Chrome Officer E-Lot/Feedback lists, search, pagination, source totals, custom confirmation cancel/Escape/focus, persisted review/award/handover/feedback/history, scope, CSRF and responsive layout');
     } finally {
         await browser?.close(); if(server) {server.kill(); await new Promise(resolve=>server.once('exit',resolve));}
+        for (const relative of fixture.documents) fs.rmSync(path.join(root, 'storage', relative), {force:true});
         run(['tests/officer-management.php','--drop',fixture.database]); fs.rmSync(temp,{recursive:true,force:true});
     }
 })().catch(error=>{console.error(error);process.exitCode=1});

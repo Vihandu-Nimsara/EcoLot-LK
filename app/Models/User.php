@@ -26,7 +26,8 @@ final class User extends Model
                 `role`,
                 `account_status`,
                 `mobile_verified_at`,
-                `must_change_password`
+                `must_change_password`,
+                `auth_version`
              FROM `users`
              WHERE `mobile_number` = :mobile_number
              LIMIT 1',

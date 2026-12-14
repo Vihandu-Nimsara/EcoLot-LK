@@ -62,10 +62,19 @@ LIMIT {$limit}
 SQL)->fetchAll(PDO::FETCH_ASSOC);
 
         $createdUsers = $this->db->query(<<<SQL
-SELECT user_id AS event_id, full_name AS subject, created_at
-FROM users
-WHERE created_by_admin_user_id IS NOT NULL
-ORDER BY created_at DESC, user_id DESC
+SELECT u.user_id AS event_id, u.full_name AS subject, u.created_at
+FROM users u
+WHERE u.created_by_admin_user_id IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM audit_logs a
+      WHERE a.actor_user_id = u.created_by_admin_user_id AND (
+          (a.entity_type = 'USER' AND a.entity_id = u.user_id AND a.action_type = 'STAFF_CREATED')
+          OR (a.entity_type = 'STAFF_ACCOUNT_REQUEST' AND a.action_type = 'STAFF_REQUEST_PROVISIONED'
+              AND JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(a.details), a.details, NULL), '$.created_user_id'))
+                  = CAST(u.user_id AS CHAR))
+      )
+  )
+ORDER BY u.created_at DESC, u.user_id DESC
 LIMIT {$limit}
 SQL)->fetchAll(PDO::FETCH_ASSOC);
 

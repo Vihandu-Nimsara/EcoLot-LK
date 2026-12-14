@@ -23,7 +23,7 @@ if (($argv[1]??'')==='--drop') {
 $original=$db->query('SELECT DATABASE()')->fetchColumn(); $name='ecolot_browser_test_'.bin2hex(random_bytes(6));
 $db->exec("CREATE DATABASE `$name`"); $keep=false;
 try {
-    $db->exec("USE `$name`"); TestDatabase::loadSchema($db); $fixture=OfficerManagementFixture::seed($db);
+    $db->exec("USE `$name`"); TestDatabase::loadSchema($db); $fixture=OfficerManagementFixture::seed($db, ($argv[1]??'')==='--fixture');
     if (($argv[1]??'')==='--fixture') {
         $ready=$fixture['lots'][6]; $now=new DateTimeImmutable('now',new DateTimeZone('Asia/Colombo'));
         (new OfficerELot($db))->act($ready,1,['action'=>'approve','note'=>'Browser award fixture','open'=>$now->modify('+1 hour')->format('Y-m-d\TH:i:s'),'close'=>$now->modify('+2 hours')->format('Y-m-d\TH:i:s')]);

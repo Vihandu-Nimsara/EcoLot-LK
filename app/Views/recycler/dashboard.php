@@ -73,6 +73,10 @@ if (empty($validLicenseExpiry)) {
     }
 }
 
+if (($handoverCounts['UNRECORDED'] ?? 0) > 0) {
+    $alerts[] = $handoverCounts['UNRECORDED'] . ' awarded E-Lot(s) have no recorded handover. Contact the Municipal Officer.';
+}
+
 if ($awaitingCount > 0) {
     $alerts[] = $awaitingCount .
         ' awarded E-Lot(s) are awaiting handover.';
@@ -129,6 +133,7 @@ if ($awaitingCount > 0) {
                 <div class="stat-info">
                     <span><?= $escape($label) ?></span>
                     <h2><?= (int) $count ?></h2>
+                    <?php if ($label === 'Submitted Bids'): ?><small>Currently awaiting a decision</small><?php endif; ?>
                 </div>
 
                 <span class="stat-card-arrow" aria-hidden="true">
@@ -150,10 +155,10 @@ if ($awaitingCount > 0) {
             <div class="dashboard-panel-header">
                 <div>
                     <h2><span class="section-icon section-icon-shield" aria-hidden="true">🛡️</span>Compliance Overview</h2>
-                    <p>Your authorization and compliance status.</p>
+                    <p>Registration status and current licence information.</p>
                 </div>
 
-                <span class="status <?= $statusClass($verificationStatus) ?>">
+                <span class="status <?= $statusClass($verificationStatus) ?>">Registration:
                     <?= $escape(
                         ucfirst(
                             strtolower($verificationStatus ?: 'Unknown')
@@ -165,7 +170,7 @@ if ($awaitingCount > 0) {
             <div class="compliance-row">
                 <span><span class="compliance-symbol" aria-hidden="true">📄</span> CEA Licence</span>
 
-                <strong>
+                <strong class="<?= $validLicenseExpiry ? '' : 'status warning' ?>">
                     <?= $validLicenseExpiry
                         ? 'Valid until ' . $escape($validLicenseExpiry)
                         : 'No current valid licence' ?>
@@ -287,9 +292,11 @@ if ($awaitingCount > 0) {
                                         (string) ($bid['bid_status'] ?? '')
                                     );
 
-                                    $bidStatusLabel = ucfirst(
-                                        strtolower($bidStatus)
-                                    );
+                                    $bidStatusLabel = match ($bidStatus) {
+                                        'WINNING' => 'Won',
+                                        'REJECTED' => 'Lost',
+                                        default => ucfirst(strtolower($bidStatus)),
+                                    };
                                     ?>
 
                                     <tr>

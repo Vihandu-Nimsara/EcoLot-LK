@@ -34,3 +34,8 @@
 .admin-app .rr-dialog-actions {justify-content:flex-end;margin-top:18px;}
 @media(max-width:1000px){.admin-app .rr-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}.admin-app .rr-layout{grid-template-columns:1fr;}.admin-app .rr-item-list{max-height:300px;}}
 @media(max-width:480px){.admin-app .rr-default{grid-template-columns:1fr;}.admin-app .rr-metric{padding:12px;}.admin-app .rr-drawer{padding:16px;}}
+
+.admin-app .rr-dialog-header { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--admin-border); }
+.admin-app .rr-form { gap: 12px; }
+.admin-app .rr-form :is(select, textarea):focus-visible { outline: 2px solid var(--admin-green-800); outline-offset: 2px; }
+.admin-app .rr-form select { min-height: 44px; }

@@ -3,6 +3,11 @@ declare(strict_types=1);
 
 class AdminController extends Controller
 {
+    /** Optional PDO injection only for isolated Phase 4K route tests. */
+    public function __construct(private ?PDO $staffProvisionTestDb = null)
+    {
+    }
+
     public function dashboard(): void
     {
         Auth::requireRole('ADMIN');
@@ -32,16 +37,277 @@ class AdminController extends Controller
     public function Users(): void
     {
         Auth::requireRole('ADMIN');
-        $this->view('admin/users', ['currentPage' => 'users']);
+
+        $view = $_GET['view'] ?? 'staff';
+        $mode = in_array($view, ['requests', 'staff', 'all'], true) ? $view : 'staff';
+        $userListing = null;
+        $staffSummary = [];
+        $requestData = null;
+        if ($mode !== 'requests') {
+            try {
+                $directory = new AdminUserDirectory();
+                $userListing = $directory->search($mode === 'staff', $_GET);
+                if ($mode === 'staff') {
+                    $staffSummary = $directory->staffSummary();
+                }
+            } catch (PDOException $e) {
+                error_log('Admin user listing unavailable');
+                $userListing = null;
+            }
+        } else {
+            $requestData = ['state' => 'error'];
+            try {
+                $filters = [
+                    'q' => is_string($_GET['q'] ?? null) ? $_GET['q'] : '',
+                    'role' => is_string($_GET['role'] ?? null) ? $_GET['role'] : '',
+                    'status' => is_string($_GET['status'] ?? null) ? $_GET['status'] : '',
+                ];
+                $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+                $directory = new AdminStaffRequestDirectory();
+                $requestData = [
+                    'state' => 'ready',
+                    'summary' => $directory->summary(),
+                    'listing' => $directory->search($filters, $page === false ? 1 : $page),
+                ];
+            } catch (PDOException $e) {
+                $driverCode = (int) ($e->errorInfo[1] ?? 0);
+                $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+                $requestData = ['state' => $driverCode === 1146 || $sqlState === '42S02'
+                    ? 'not_migrated' : 'error'];
+                if ($requestData['state'] === 'error') {
+                    error_log('Admin staff request directory failed: ' . $e->getMessage());
+                }
+            }
+        }
+
+        $this->view('admin/users', [
+            'currentPage' => 'users',
+            'mode' => $mode,
+            'userListing' => $userListing,
+            'staffSummary' => $staffSummary,
+            'requestData' => $requestData,
+            // This only controls visibility of the test UI. POST enforces its own gates.
+            'staffProvisionTestUiEnabled' => $mode === 'requests' && $this->staffProvisionTestUiAllowed(),
+            'staffProvisionLiveUiEnabled' => $mode === 'requests' && $this->staffProvisionLiveUiAllowed(),
+        ]);
     }
+
+    /** Test-only UI; fail closed unless flags and the actual selected DB both match. */
+    private function staffProvisionTestUiAllowed(): bool
+    {
+        try {
+            [$expected] = $this->staffProvisionTestConfig();
+            $db = $this->staffProvisionTestDb ?? Database::connection();
+            return $db->query('SELECT DATABASE()')->fetchColumn() === $expected;
+        } catch (Throwable $error) {
+            return false;
+        }
+    }
+
+    /** Shared environment checks for test visibility and POST. The service verifies the selected database. */
+    private function staffProvisionTestConfig(): array
+    {
+        $expected = getenv('ECOLOT_STAFF_ONBOARDING_DB');
+        if (getenv('ECOLOT_STAFF_ADMIN_PROVISION_TEST') !== '1'
+            || getenv('ECOLOT_STAFF_ONBOARDING_STAGE') !== '1'
+            || !is_string($expected)
+            || preg_match('/^ecolot_test_[a-z0-9_]+$/D', $expected) !== 1
+            || getenv('ECOLOT_STAFF_DISPATCH_SEND') === '1'
+            || getenv('ECOLOT_STAFF_SMS_SEND') === '1') {
+            throw new DomainException('Staff test provisioning is disabled.');
+        }
+        $key = getenv('ECOLOT_STAFF_SMS_OUTBOX_KEY_B64');
+        $keyBytes = is_string($key) ? base64_decode($key, true) : false;
+        if (!is_string($keyBytes) || strlen($keyBytes) !== 32) {
+            throw new DomainException('Staff test provisioning is not configured.');
+        }
+        return [$expected, $key];
+    }
+
+    /** Visibility only; the write path rechecks every release gate and approval. */
+    private function staffProvisionLiveUiAllowed(): bool
+    {
+        try {
+            StaffLiveProvisioningGuard::requireEnvironment();
+            if ($this->staffProvisionTestDb !== null) return false;
+            $db = Database::connection();
+            StaffLiveProvisioningGuard::requireDatabase($db);
+            $q = $db->prepare("SELECT u.user_id FROM users u JOIN administrators a ON a.user_id=u.user_id
+                WHERE u.user_id=? AND u.role='ADMIN' AND u.account_status='ACTIVE'");
+            $q->execute([Auth::id()]);
+            return $q->fetchColumn() !== false;
+        } catch (Throwable $error) {
+            return false;
+        }
+    }
+
+    /** Admin-only POST: record an official staff-request verification decision. */
+    public function reviewStaffRequest(string $id): void
+    {
+        Auth::requireRole('ADMIN');
+
+        $requestId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $adminId = filter_var(Auth::id(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($requestId === false) {
+            http_response_code(404);
+            echo '404 Staff request not found.';
+            return;
+        }
+        if ($adminId === false) {
+            http_response_code(403);
+            echo '403 Forbidden';
+            return;
+        }
+        if (!$this->hasValidCsrfToken()) {
+            http_response_code(403);
+            echo '403 Invalid or expired form. Reload the page and try again.';
+            return;
+        }
+
+        $decision = $_POST['decision'] ?? null;
+        $note = $_POST['review_note'] ?? null;
+        $verified = ($_POST['verified'] ?? null) === '1';
+        try {
+            if (!is_string($decision) || !is_string($note)) {
+                throw new InvalidArgumentException('Invalid review form.');
+            }
+            (new AdminStaffRequestReviewService())->review(
+                $requestId, $adminId, $decision, $note, $verified
+            );
+            Session::flash('staff_request_review_notice', [
+                'type' => 'success',
+                'message' => $decision === 'APPROVE'
+                    ? 'Request approved. No staff account or SMS has been created.'
+                    : 'Request rejected. The review decision was recorded.',
+            ]);
+        } catch (InvalidArgumentException | DomainException $error) {
+            Session::flash('staff_request_review_notice', [
+                'type' => 'error', 'message' => $error->getMessage(),
+            ]);
+        } catch (Throwable $error) {
+            error_log('Staff request review failed: ' . $error::class);
+            Session::flash('staff_request_review_notice', [
+                'type' => 'error', 'message' => 'Review could not be saved. Please try again.',
+            ]);
+        }
+        $this->redirect('admin/users?view=requests', 303);
+    }
+
+    /**
+     * Default-OFF Admin POST. Separate test and live authorization; no network transport.
+     */
+    public function provisionStaffRequest(string $id): void
+    {
+        Auth::requireRole('ADMIN');
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, private');
+        header('X-Content-Type-Options: nosniff');
+
+        $requestId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $adminId = filter_var(Auth::id(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($requestId === false) {
+            $this->staffProvisionJson(404, ['error' => 'Staff request unavailable.']);
+            return;
+        }
+        if ($adminId === false) {
+            $this->staffProvisionJson(403, ['error' => 'Forbidden.']);
+            return;
+        }
+        if (!$this->hasValidCsrfToken()) {
+            $this->staffProvisionJson(403, ['error' => 'Invalid or expired form.']);
+            return;
+        }
+        $confirmation = $this->postString('confirm_provision');
+        $live = $confirmation === 'PROVISION_LIVE_STAFF';
+        if (!$live && $confirmation !== 'PROVISION_TEST_STAFF') {
+            $this->staffProvisionJson(400, ['error' => 'Explicit provisioning confirmation required.']);
+            return;
+        }
+
+        if ($live) {
+            try {
+                if ($this->staffProvisionTestDb !== null) throw new DomainException('Test injection forbidden in live mode.');
+                $key = StaffLiveProvisioningGuard::requireEnvironment();
+            } catch (Throwable $error) {
+                $this->staffProvisionJson(503, ['error' => 'Live staff provisioning is disabled.']);
+                return;
+            }
+        } else {
+            try {
+                [, $key] = $this->staffProvisionTestConfig();
+            } catch (DomainException $error) {
+                $this->staffProvisionJson(503, ['error' => $error->getMessage()]);
+                return;
+            }
+        }
+
+        try {
+            $db = $this->staffProvisionTestDb ?? Database::connection();
+            $created = (new AdminApprovedStaffProvisioningService($db))
+                ->stageApprovedWithEncryptedSms((int) $requestId, (int) $adminId, $key, $live);
+            $this->staffProvisionJson(201, [
+                'request_id' => (int) $created['request_id'],
+                'user_id' => (int) $created['user_id'],
+                'role' => (string) $created['role'],
+                'account_status' => 'PENDING',
+                'sms_outbox_status' => 'STAGED_NOT_SENT',
+                'dispatch_id' => (int) $created['dispatch_id'],
+            ]);
+        } catch (DomainException $error) {
+            // Never echo applicant data, database errors, or one-time secrets.
+            $this->staffProvisionJson(409, ['error' => 'Request is not eligible for provisioning.']);
+        } catch (Throwable $error) {
+            error_log('Staff provisioning failed: ' . $error::class);
+            $this->staffProvisionJson(503, ['error' => $live ? 'Provisioning failed safely. Reload and verify status.' : 'Test provisioning failed safely.']);
+        }
+    }
+
+    /** @param array<string, int|string> $payload */
+    private function staffProvisionJson(int $status, array $payload): void
+    {
+        http_response_code($status);
+        echo json_encode($payload, JSON_THROW_ON_ERROR);
+    }
+
+    /** CEA Admin only: read-only staff provisioning readiness report. */
+public function staffProvisionReadiness(string $id): void
+{
+    Auth::requireRole('ADMIN');
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    $requestId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $adminId = filter_var(Auth::id(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($requestId === false || $adminId === false) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Invalid request or administrator.']);
+        return;
+    }
+    try {
+        $result = (new AdminStaffProvisioningReadiness())->check((int) $requestId, (int) $adminId);
+        echo json_encode($result, JSON_THROW_ON_ERROR);
+    } catch (DomainException $error) {
+        http_response_code(404);
+        echo json_encode(['error' => 'Staff request unavailable.']);
+    } catch (Throwable $error) {
+        error_log('Staff provisioning readiness failed: ' . $error::class);
+        http_response_code(503);
+        echo json_encode(['error' => 'Readiness check unavailable. Please try again later.']);
+    }
+}
 
     public function recyclerVerification(): void
     {
         $this->requireRecyclerReviewer();
-        $recyclerProfiles = (new AuthorizedRecycler())->verificationList(); 
-        $this->view('admin/recycler-verification', 
-        ['currentPage' => 'recycler-verification',
-        'recyclerProfiles' => $recyclerProfiles,
+        $listing = null;
+        try {
+            $listing = (new AuthorizedRecycler())->verificationList($_GET);
+        } catch (PDOException $error) {
+            error_log('Recycler verification directory unavailable');
+            http_response_code(503);
+        }
+        $this->view('admin/recycler-verification', [
+            'currentPage' => 'recycler-verification',
+            'listing' => $listing,
         ]);
     }
 
@@ -685,12 +951,6 @@ class AdminController extends Controller
         $this->viewRecyclerLicense($id,$scopeId);
     }
 
-    public function categoriesAndItems(): void
-    {
-        (new AdminCatalogueController())->index();
-
-    }
-
     public function riskRules(): void
     {
         (new AdminRiskRuleController())->index();
@@ -699,7 +959,58 @@ class AdminController extends Controller
     public function reports(): void
     {
         Auth::requireRole('ADMIN');
-        $this->view('admin/reports', ['currentPage' => 'reports']);
+        $tab = $_GET['tab'] ?? 'overview';
+        $range = null;
+        $filters = ['area' => '', 'campaign' => '', 'category' => '', 'q' => '', 'action' => '', 'page' => 1];
+        $report = null;
+        $filterOptions = [];
+        $error = null;
+        try {
+            if (!is_string($tab) || !isset(AdminReport::TABS[$tab])) {
+                throw new InvalidArgumentException('Choose a valid report tab.');
+            }
+            $range = ReportRange::fromQuery($tab === 'recyclers' ? [] : $_GET);
+            $applicable = match ($tab) {
+                'collections' => ['area', 'campaign', 'category', 'page'],
+                'lots' => ['category'],
+                'recyclers' => ['page'],
+                'audit' => ['q', 'action', 'page'],
+                default => [],
+            };
+            foreach ($applicable as $key) {
+                if (!array_key_exists($key, $_GET) || $_GET[$key] === '') {
+                    continue;
+                }
+                $value = $_GET[$key];
+                if (!is_string($value) || strlen($value) > 100 || preg_match('//u', $value) !== 1
+                    || preg_match('/[[:cntrl:]]/u', $value)) {
+                    throw new InvalidArgumentException('Choose valid report filters.');
+                }
+                if (!in_array($key, ['q', 'action'], true)) {
+                    $number = filter_var($value, FILTER_VALIDATE_INT, ['options' => [
+                        'min_range' => 1, 'max_range' => $key === 'page' ? 1000 : PHP_INT_MAX,
+                    ]]);
+                    if ($number === false) {
+                        throw new InvalidArgumentException('Enter a valid positive filter number.');
+                    }
+                }
+                $filters[$key] = $key === 'page' ? (int) $value : trim($value);
+            }
+            $model = new AdminReport();
+            $filterOptions = $model->filterOptions($tab);
+            $report = $model->load($tab, $range, $filters);
+        } catch (InvalidArgumentException $exception) {
+            http_response_code(422);
+            $error = $exception->getMessage();
+        } catch (PDOException $exception) {
+            http_response_code(503);
+            error_log('Admin reporting data unavailable');
+            $error = 'Report data is temporarily unavailable.';
+        }
+        $this->view('admin/reports', [
+            'currentPage' => 'reports', 'tab' => is_string($tab) && isset(AdminReport::TABS[$tab]) ? $tab : 'overview',
+            'range' => $range, 'filters' => $filters, 'filterOptions' => $filterOptions, 'report' => $report, 'error' => $error,
+        ]);
     }
 
 }
