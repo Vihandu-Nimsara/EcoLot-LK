@@ -66,7 +66,7 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
                         <option value="COLLECTOR" <?= ($filters['role'] ?? '') === 'COLLECTOR' ? 'selected' : '' ?>>Collectors</option>
                     </select>
                 </label>
-                <label>Status
+                <label>Request status
                     <select name="status">
                         <option value="">All statuses</option>
                         <?php foreach (['PENDING' => 'Pending', 'APPROVED' => 'Approved', 'REJECTED' => 'Rejected'] as $statusValue => $statusLabel): ?>

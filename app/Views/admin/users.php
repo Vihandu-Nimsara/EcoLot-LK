@@ -55,7 +55,7 @@ $userUrl = rtrim((string) $basePath, '/') . '/admin/users';
                         <option value="<?= $h($value) ?>" <?= $filters['role'] === $value ? 'selected' : '' ?>><?= $h($label) ?></option>
                     <?php endforeach; ?>
                 </select></div>
-                <div class="filter-field"><label for="user-status">Status</label><select id="user-status" name="status" autocomplete="off">
+                <div class="filter-field"><label for="user-status">Account status</label><select id="user-status" name="status" autocomplete="off">
                     <option value="">All statuses</option>
                     <?php foreach (AdminUserDirectory::STATUSES as $value): ?>
                         <option value="<?= $h($value) ?>" <?= $filters['status'] === $value ? 'selected' : '' ?>><?= $h(ucfirst(strtolower($value))) ?></option>

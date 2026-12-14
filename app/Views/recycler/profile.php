@@ -16,6 +16,10 @@ $capabilityCategories = $capabilityCategories ?? [];
 $capabilityChoices = array_column($capabilityCategories,null,'category_id');
 foreach ($capabilities as $record) if (isset($record['category_id']) && !isset($capabilityChoices[$record['category_id']])) $capabilityChoices[$record['category_id']]=$record;
 $capabilityCurrent = array_column($capabilities,null,'category_id');
+$activeCapabilityCategories = array_fill_keys(array_column($capabilityCategories, 'category_id'), true);
+$pendingCapabilityCategories = array_fill_keys(array_column(array_filter(
+    $capabilityRequests, static fn ($request) => $request['request_status'] === 'PENDING'
+), 'category_id'), true);
 $renewalRequests = $renewalRequests ?? [];
 $renewalFeedback = $renewalFeedback ?? null;
 $renewalPending = array_filter($renewalRequests,static fn($row)=>$row['request_status']==='PENDING');
@@ -101,16 +105,46 @@ $licenseState = $license !== null && $license['license_status'] === 'VALID' && !
                 <?php if ($capabilityFeedback): ?><p class="profile-feedback" role="<?= $capabilityFeedback['success']?'status':'alert' ?>"><?= $escape($capabilityFeedback['message']) ?></p><?php endif; ?>
                 <?php if ($editState['editable'] && ($capabilityAvailable ?? false)): ?>
                 <?php if ($edit === 'capability'): ?>
-                <form class="profile-edit-panel profile-capability-form" method="post" action="<?= $escape($basePath) ?>/recycler/profile/capability-change" aria-label="Request Capability Change">
+                <form class="profile-edit-panel profile-capability-form" method="post"
+                    action="<?= $escape($basePath) ?>/recycler/profile/capability-change" aria-label="Request Capability Change"
+                    data-operation="<?= $escape($capabilityInput['request_type'] ?? '') ?>"
+                    data-risk="<?= $escape($capabilityInput['requested_can_handle_high_risk'] ?? '') ?>">
                     <input type="hidden" name="_csrf_token" value="<?= $escape($csrf ?? '') ?>">
-                    <label for="capability-category">Waste category</label><select id="capability-category" name="category_id" required autofocus><option value="">Choose category</option>
-                    <?php foreach ($capabilityChoices as $choice): $held=$capabilityCurrent[$choice['category_id']] ?? null; ?><option value="<?= (int)$choice['category_id'] ?>" <?= (string)($capabilityInput['category_id']??'')===(string)$choice['category_id']?'selected':'' ?>><?= $escape($choice['category_name']) ?><?= $held?' · '.$escape($label($held['capability_status'])).' · high-risk '.(!empty($held['can_handle_high_risk'])?'Yes':'No'): ' · New category' ?></option><?php endforeach; ?></select>
-                    <label for="capability-operation">Requested operation</label><select id="capability-operation" name="request_type" required><option value="">Choose change</option><?php foreach (['ADD'=>'Add new category','UPDATE'=>'Update or reactivate capability','DEACTIVATE'=>'Deactivate capability'] as $value=>$caption): ?><option value="<?= $value ?>" <?= ($capabilityInput['request_type']??'')===$value?'selected':'' ?>><?= $caption ?></option><?php endforeach; ?></select>
-                    <label for="capability-risk">Requested high-risk handling</label><select id="capability-risk" name="requested_can_handle_high_risk"><option value="">Not applicable for deactivation</option><option value="0" <?= ($capabilityInput['requested_can_handle_high_risk']??'')==='0'?'selected':'' ?>>No</option><option value="1" <?= ($capabilityInput['requested_can_handle_high_risk']??'')==='1'?'selected':'' ?>>Yes — requires verified coverage</option></select>
+                    <label for="capability-category">Waste category</label>
+                    <select id="capability-category" name="category_id" required autofocus>
+                        <option value="">Choose category</option>
+                        <?php foreach ($capabilityChoices as $choice):
+                            $categoryId = (int) $choice['category_id'];
+                            $held = $capabilityCurrent[$categoryId] ?? null;
+                            $pending = isset($pendingCapabilityCategories[$categoryId]);
+                        ?>
+                            <option value="<?= $categoryId ?>"
+                                data-active="<?= isset($activeCapabilityCategories[$categoryId]) ? '1' : '0' ?>"
+                                data-capability="<?= $escape($held['capability_status'] ?? '') ?>"
+                                data-high-risk="<?= empty($held['can_handle_high_risk']) ? '0' : '1' ?>"
+                                data-pending="<?= $pending ? '1' : '0' ?>"
+                                <?= (string) ($capabilityInput['category_id'] ?? '') === (string) $categoryId ? 'selected' : '' ?>>
+                                <?= $escape($choice['category_name']) ?><?= $pending ? ' · Change awaiting review' : ($held ? ' · ' . $escape($label($held['capability_status'])) : '') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <label for="capability-operation">Change requested</label>
+                    <select id="capability-operation" name="request_type" aria-describedby="capability-operation-note" required disabled>
+                        <option value="">Choose change</option>
+                    </select>
+                    <p id="capability-operation-note" class="profile-help" role="status" hidden></p>
+                    <div data-capability-risk-field hidden>
+                        <label for="capability-risk">Request high-risk handling?</label>
+                        <select id="capability-risk" name="requested_can_handle_high_risk" aria-describedby="capability-scope-note" disabled></select>
+                        <p id="capability-scope-note" class="profile-help" hidden>Yes requires verified high-risk scope on your current CEA licence.</p>
+                    </div>
+                    <p class="profile-help" data-capability-removal-note hidden>Outstanding bids or handovers may prevent removal.</p>
                     <label for="capability-reason">Reason for change</label><textarea id="capability-reason" name="request_reason" minlength="5" maxlength="500" rows="2" required><?= $escape($capabilityInput['request_reason']??'') ?></textarea>
-                    <p class="profile-help">Your current permissions stay unchanged until approval. Outstanding bids or handovers may prevent a reduction.</p>
-                    <div class="profile-edit-actions"><button class="primary-workflow-btn" type="submit">Submit capability request</button><a class="secondary-workflow-btn workspace-neutral-action" href="<?= $escape($basePath) ?>/recycler/profile#profile-capabilities-heading">Cancel</a></div>
+                    <p class="profile-help">Your current permissions stay unchanged until Administrator approval.</p>
+                    <div class="profile-edit-actions"><button class="primary-workflow-btn" type="submit" disabled>Submit capability request</button><a class="secondary-workflow-btn workspace-neutral-action" href="<?= $escape($basePath) ?>/recycler/profile#profile-capabilities-heading">Cancel</a></div>
+                    <noscript><p class="profile-help">Enable JavaScript to select a capability change.</p></noscript>
                 </form>
+                <script defer src="<?= $escape($basePath) ?>/assets/js/recycler/capability-change.js?v=<?= Asset::version('js/recycler/capability-change.js') ?>"></script>
                 <?php else: ?><p><a class="secondary-workflow-btn" href="<?= $escape($basePath) ?>/recycler/profile?edit=capability#profile-capabilities-heading">Request Capability Change</a></p><?php endif; ?>
                 <?php endif; ?>
                 <?php foreach ($capabilityRequests as $request): if ($request['request_status']!=='PENDING') continue; ?>

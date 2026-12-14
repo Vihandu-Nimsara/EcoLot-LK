@@ -4,6 +4,7 @@ $e = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES | 
 $url = rtrim($basePath, '/') . '/admin/risk-rules';
 $levels = AdminRiskRuleService::LEVELS;
 $conditions = AdminRiskRuleService::CONDITIONS;
+$editingRule = $selected && AdminRiskRuleService::eligible($selected) && in_array($editCondition, $conditions, true);
 $counts = ['rules'=>0,'active'=>0,'high'=>0,'profiles'=>0]; $categories = [];
 foreach ($items as $item) {
     $categories[$item['category_id']] = $item['category_name'];
@@ -17,7 +18,7 @@ foreach ($items as $item) {
 <section class="risk-rules-page" data-risk-page>
     <div class="risk-page-intro"><h1>Risk Rules Management</h1><p>Manage condition-specific risk profiles. Rules can raise, but never lower, the catalogue default risk.</p></div>
     <?php if (!empty($loadError)): ?><p class="rr-notice rr-error" role="alert"><?= $e($loadError) ?></p><?php endif; ?>
-    <?php if (!empty($notice)): ?><p class="rr-notice <?= $notice['type'] === 'error' ? 'rr-error' : '' ?>" role="status"><?= $e($notice['message']) ?></p><?php endif; ?>
+    <?php if (!empty($notice) && !$editingRule): ?><p class="rr-notice <?= $notice['type'] === 'error' ? 'rr-error' : '' ?>" role="status"><?= $e($notice['message']) ?></p><?php endif; ?>
     <?php if (empty($loadError)): ?>
     <div class="rr-metrics">
         <?php foreach (['Catalogue items'=>count($items),'Configured rules'=>$counts['rules'],'Active rules'=>$counts['active'],'Active high-risk rules'=>$counts['high']] as $label=>$value): ?>
@@ -30,7 +31,7 @@ foreach ($items as $item) {
             <div class="rr-filters">
                 <label for="rr-search">Search items</label><input type="search" id="rr-search" placeholder="Item name or category" data-rr-search>
                 <label for="rr-category">Category</label><select id="rr-category" data-rr-category><option value="">All categories</option><?php foreach ($categories as $id=>$name): ?><option value="<?= $e($id) ?>"><?= $e($name) ?></option><?php endforeach; ?></select>
-                <label for="rr-coverage">Rule coverage</label><select id="rr-coverage" data-rr-coverage><option value="">All items</option><option value="none">No active rules</option><option value="some">Some active rules</option><option value="all">All conditions covered</option></select>
+                <label for="rr-coverage">Active rules</label><select id="rr-coverage" data-rr-coverage><option value="">All items</option><option value="none">No active rules</option><option value="some">Some active rules</option><option value="all">All three conditions have active rules</option></select>
             </div>
             <p class="rr-muted" data-rr-count aria-live="polite"><?= count($items) ?> items</p>
             <nav class="rr-item-list" aria-label="Item risk profiles">
@@ -60,14 +61,15 @@ foreach ($items as $item) {
                     </article>
                 <?php endforeach; ?>
                 <p class="rr-muted">Guidance is stored for reference in this Admin page; it is not an automated rejection rule or currently displayed in Officer/Collector screens. Actual item handling requires approved safety guidance.</p>
-                <?php if ($eligible && in_array($editCondition,$conditions,true)): $rule = $selected['rules'][$editCondition] ?? null; $initialRisk = $rule['risk_level'] ?? ''; ?>
-                <dialog class="rr-drawer" data-rr-dialog open aria-labelledby="rr-dialog-title">
+                <?php if ($editingRule): $rule = $selected['rules'][$editCondition] ?? null; $initialRisk = $rule['risk_level'] ?? ''; ?>
+                <dialog class="rr-modal" data-rr-dialog open aria-labelledby="rr-dialog-title">
                     <div class="rr-dialog-header"><h2 id="rr-dialog-title"><?= $rule?'Edit':'Set' ?> Risk Rule</h2><a class="action-btn workspace-neutral-action" href="<?= $e($url.'?item='.$itemId) ?>" aria-label="Close rule editor">Close</a></div>
+                    <?php if (!empty($notice)): ?><p class="rr-notice rr-error" role="alert"><?= $e($notice['message']) ?></p><?php endif; ?>
                     <p><?= $e($selected['item_name']) ?> · <?= $e(ucfirst(strtolower($editCondition))) ?></p>
                     <p class="rr-muted">Default risk: <?= $e($default) ?>. Condition and item are fixed.</p>
                     <form method="post" action="<?= $e($url.'/'.$itemId.'/'.$editCondition) ?>" class="rr-form" data-rr-form data-default="<?= $e($default) ?>" data-policy="<?= $e($selected['collection_status']) ?>" data-before="<?= $e(AdminRiskRuleService::effective($default,$rule)) ?>">
                         <input type="hidden" name="_csrf_token" value="<?= $e(Csrf::token()) ?>"><input type="hidden" name="revision" value="<?= $e(AdminRiskRuleService::revision($selected,$rule)) ?>">
-                        <label for="rr-level">Risk level</label><select id="rr-level" name="risk_level" required><option value="">Select risk level</option><?php foreach ($levels as $i=>$level): if ($i < array_search($default,$levels,true)) continue; ?><option value="<?= $e($level) ?>" <?= $initialRisk===$level?'selected':'' ?>><?= $e(ucfirst(strtolower($level))) ?></option><?php endforeach; ?></select>
+                        <label for="rr-level">Risk level</label><select id="rr-level" name="risk_level" required autofocus><option value="">Select risk level</option><?php foreach ($levels as $i=>$level): if ($i < array_search($default,$levels,true)) continue; ?><option value="<?= $e($level) ?>" <?= $initialRisk===$level?'selected':'' ?>><?= $e(ucfirst(strtolower($level))) ?></option><?php endforeach; ?></select>
                         <label for="rr-note">Handling guidance</label><textarea id="rr-note" name="action_note" required maxlength="500" rows="5" placeholder="Enter approved handling guidance"><?= $e($rule['action_note']??'') ?></textarea>
                         <label for="rr-status">Rule status</label><select id="rr-status" name="rule_status"><option value="INACTIVE" <?= ($rule['rule_status']??'INACTIVE')==='INACTIVE'?'selected':'' ?>>Inactive (use default)</option><option value="ACTIVE" <?= ($rule['rule_status']??'')==='ACTIVE'?'selected':'' ?>>Active</option></select>
                         <div class="rr-preview" aria-live="polite" data-rr-preview>Choose risk level and status to preview the result.</div>

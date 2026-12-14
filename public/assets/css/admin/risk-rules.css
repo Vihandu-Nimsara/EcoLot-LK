@@ -25,15 +25,15 @@
 .admin-app .rr-guidance {font-size:.85rem;overflow-wrap:anywhere;margin:10px 0 0;white-space:pre-wrap;}
 .admin-app .rr-notice,.admin-app .rr-preview {padding:12px;border:1px solid #cce6d3;background:#eef9f2;border-radius:8px;margin:12px 0;}
 .admin-app .rr-error {border-color:#eab4b4;background:#fff1f1;color:#921e1e;}
-.admin-app .rr-drawer {box-sizing:border-box;position:fixed;inset:0 0 0 auto;margin:0;width:min(100%,470px);max-width:100%;height:100%;max-height:100%;border:0;border-left:1px solid #dce8e1;padding:24px;background:white;color:#233a2b;overflow:auto;box-shadow:-10px 0 36px #0002;}
-.admin-app .rr-drawer::backdrop {background:#13251c75;}
+.admin-app .rr-modal {box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(650px,calc(100vw - 30px));max-height:min(86dvh,850px);overflow-y:auto;border:1px solid #d9e9de;border-radius:18px;background:#fff;color:#234638;box-shadow:0 18px 65px rgba(14,53,35,.2);padding:24px;}
+.admin-app .rr-modal::backdrop {background:rgba(7,38,25,.5);}
 .admin-app .rr-dialog-header,.admin-app .rr-dialog-actions {display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .admin-app .rr-dialog-header h2 {font-size:1.2rem;margin:0;}
 .admin-app .rr-confirm {display:flex;align-items:flex-start;gap:8px;line-height:1.5;}
 .admin-app .rr-confirm input {margin-top:4px;flex-shrink:0;}
 .admin-app .rr-dialog-actions {justify-content:flex-end;margin-top:18px;}
 @media(max-width:1000px){.admin-app .rr-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}.admin-app .rr-layout{grid-template-columns:1fr;}.admin-app .rr-item-list{max-height:300px;}}
-@media(max-width:480px){.admin-app .rr-default{grid-template-columns:1fr;}.admin-app .rr-metric{padding:12px;}.admin-app .rr-drawer{padding:16px;}}
+@media(max-width:480px){.admin-app .rr-default{grid-template-columns:1fr;}.admin-app .rr-metric{padding:12px;}.admin-app .rr-modal{padding:16px;}}
 
 .admin-app .rr-dialog-header { margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--admin-border); }
 .admin-app .rr-form { gap: 12px; }

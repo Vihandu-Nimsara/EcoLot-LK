@@ -32,15 +32,14 @@ $nameLocked = $item && !empty($item['name_locked']);
     <section class="data-card categories-card" id="categories">
         <div class="data-card-header"><div><h2>Categories (<?= count($categories) ?>)</h2><p>Standard classifications are read-only. Item counts include inactive items.</p></div></div>
         <form class="light-filter" data-client-filter data-rows="[data-category-row]" data-empty="[data-category-filter-empty]" data-result="[data-category-filter-result]">
-            <div class="light-filter-controls"><div class="filter-field"><label for="category-search">Search categories</label><input id="category-search" name="search" type="search" placeholder="Category name"></div><div class="filter-field"><label for="category-status-filter">Status</label><select id="category-status-filter" name="status"><option value="">All</option><?php $options(['ACTIVE','INACTIVE'], ''); ?></select></div></div>
+            <div class="light-filter-controls"><div class="filter-field"><label for="category-search">Search categories</label><input id="category-search" name="search" type="search" placeholder="Category name"></div></div>
         </form>
         <p class="filter-result" data-category-filter-result role="status" aria-live="polite"></p>
         <div class="data-table-wrapper categories-table-wrapper"><table class="categories-table">
-            <thead><tr><th>ID</th><th>Name</th><th>Description</th><th>Items</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th>Description</th><th>Items</th><th>Action</th></tr></thead>
             <tbody><?php foreach ($categories as $c): ?>
-                <tr data-category-row data-search="<?= $e($c['category_name'] . ' ' . $c['description']) ?>" data-status="<?= $e($c['category_status']) ?>">
-                    <td data-label="ID">#<?= $e($c['category_id']) ?></td><td data-label="Name"><?= $e($c['category_name']) ?></td><td data-label="Description"><?= $e($c['description'] ?? '—') ?></td><td data-label="Items" class="center-cell"><?= $e($c['item_count']) ?></td>
-                    <td data-label="Status"><span class="status-badge <?= $c['category_status'] === 'ACTIVE' ? 'status-active' : 'catalogue-inactive' ?>"><?= $e($label($c['category_status'])) ?></span></td>
+                <tr data-category-row data-search="<?= $e($c['category_name'] . ' ' . $c['description']) ?>">
+                    <td data-label="ID">#<?= $e($c['category_id']) ?></td><td data-label="Name"><?= $e($c['category_name']) ?><?php if ($c['category_status'] === 'INACTIVE'): ?> <span class="status-badge catalogue-inactive">Inactive</span><?php endif; ?></td><td data-label="Description"><?= $e($c['description'] ?? '—') ?></td><td data-label="Items" class="center-cell"><?= $e($c['item_count']) ?></td>
                     <td data-label="Action"><a class="table-action-btn" href="<?= $e($path . '?category=' . $c['category_id'] . '#items') ?>">View items</a></td>
                 </tr>
             <?php endforeach; ?></tbody>
@@ -91,13 +90,13 @@ $nameLocked = $item && !empty($item['name_locked']);
         </form>
         <p class="filter-result" data-item-filter-result role="status" aria-live="polite"></p>
         <div class="data-table-wrapper items-table-wrapper"><table class="items-table catalogue-items-table">
-            <thead><tr><th>ID</th><th>Category</th><th>Item</th><th>Collection Policy</th><th>Default Risk</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>ID</th><th>Category</th><th>Item</th><th>Collection Policy</th><th>Default Risk</th><th>Item status</th><th>Action</th></tr></thead>
             <tbody><?php foreach ($items as $i): ?>
                 <?php $policyClass = match ($i['collection_status']) { 'REVIEW_REQUIRED' => 'status-review', 'DO_NOT_COLLECT' => 'status-rejected', default => 'status-accepted' }; ?>
                 <tr data-item-row data-search="<?= $e($i['item_name'] . ' ' . $i['category_name']) ?>" data-category="<?= $e($i['category_id']) ?>" data-status="<?= $e($i['item_status']) ?>" data-policy="<?= $e($i['collection_status']) ?>" data-risk="<?= $e($i['default_risk_level']) ?>">
                     <td data-label="ID">#<?= $e($i['waste_item_id']) ?></td><td data-label="Category"><?= $e($i['category_name']) ?><?php if ($i['category_status'] !== 'ACTIVE'): ?><small class="catalogue-hint">Category inactive</small><?php endif; ?></td><td data-label="Item"><?= $e($i['item_name']) ?></td>
                     <td data-label="Collection Policy"><span class="status-badge <?= $policyClass ?>"><?= $e($label($i['collection_status'])) ?></span></td><td data-label="Default Risk"><span class="risk-badge risk-<?= $e(strtolower($i['default_risk_level'])) ?>"><?= $e($label($i['default_risk_level'])) ?></span></td>
-                    <td data-label="Status"><span class="status-badge <?= $i['item_status'] === 'ACTIVE' ? 'status-active' : 'catalogue-inactive' ?>"><?= $e($label($i['item_status'])) ?></span></td><td data-label="Action"><a class="table-action-btn" href="<?= $e($path . '?edit_item=' . $i['waste_item_id'] . '#item-form') ?>">Edit</a></td>
+                    <td data-label="Item status"><span class="status-badge <?= $i['item_status'] === 'ACTIVE' ? 'status-active' : 'catalogue-inactive' ?>"><?= $e($label($i['item_status'])) ?></span></td><td data-label="Action"><a class="table-action-btn" href="<?= $e($path . '?edit_item=' . $i['waste_item_id'] . '#item-form') ?>">Edit</a></td>
                 </tr>
             <?php endforeach; ?></tbody>
         </table></div>

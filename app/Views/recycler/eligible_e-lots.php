@@ -6,7 +6,7 @@ $statuses = ['SUBMITTED' => 'Submitted', 'WINNING' => 'Won', 'REJECTED' => 'Lost
 <div class="bid-header"><div><h1>Eligible Open E-Lots</h1><p>E-Lots currently matching your verified account, license and approved handling capabilities.</p></div></div>
 <form class="light-filter" data-client-filter data-rows="[data-eligible-row]" data-empty="[data-eligible-filter-empty]" data-result="[data-eligible-result]">
 <div class="quick-filters" role="group" aria-label="Filter by my bid status">
-<?php foreach (['' => 'All', 'NONE' => 'Not Bid Yet', 'SUBMITTED' => 'Bid Submitted'] as $value => $label): ?>
+<?php foreach (['' => 'All', 'NONE' => 'Not Bid Yet', 'SUBMITTED' => 'Bid Submitted', 'WITHDRAWN' => 'Withdrawn'] as $value => $label): ?>
 <button class="quick-filter" type="button" aria-pressed="<?= $value === '' ? 'true' : 'false' ?>" data-filter-name="bid" data-filter-value="<?= $value ?>"><?= $label ?></button>
 <?php endforeach; ?></div>
 <div class="light-filter-controls"><div class="filter-field"><label for="eligible-search">Search E-Lots</label><input id="eligible-search" name="search" type="search" placeholder="Lot code, title or category"></div>

@@ -115,7 +115,7 @@
             <?php endif; ?>
         </div>
 
-        <div class="login-leaf-artwork aria-hidden="true">
+        <div class="login-leaf-artwork" aria-hidden="true">
             <img
                 class="login-leaf-image"
                 src="<?= htmlspecialchars($basePath . '/assets/images/registration-leaf.svg', ENT_QUOTES, 'UTF-8') ?>"
