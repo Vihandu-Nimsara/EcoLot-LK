@@ -65,9 +65,6 @@ Environment variables (set in your PHP/Apache process; `.env` is not auto-loaded
 
 - `APP_ENV`: defaults to `local`; `APP_DEBUG`: defaults to `false`.
 - `APP_BASE_PATH`: defaults to `/EcoLot-LK/public`.
-- `GOOGLE_MAPS_API_KEY` enables Google Maps on public registration. Docker Compose
-  uses `GOOGLE_MAPS_DEMO_KEY` from the shell or local `.env` if the primary key
-  is empty. Run `docker compose up -d --no-deps web` after changing the key.
 - `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`:
   defaults match local XAMPP. Use a dedicated database user in deployment.
 - `SESSION_COOKIE_SECURE=true`: enforce secure cookies when HTTPS terminates
