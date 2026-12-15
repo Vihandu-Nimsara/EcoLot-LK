@@ -4,6 +4,13 @@ $old = isset($old) && is_array($old) ? $old : [];
 $csrfToken = isset($csrfToken) && is_string($csrfToken)
     ? $csrfToken
     : '';
+$googleMapsKey = isset($appConfig) && is_array($appConfig)
+    ? trim((string) ($appConfig['google_maps_api_key'] ?? ''))
+    : '';
+
+if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
+    $googleMapsKey = '';
+}
 ?>
 
 <!DOCTYPE html>
@@ -353,6 +360,52 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     <?php endif; ?>
                 </div>
 
+                <div class="form-group map-group">
+                    <p>Confirm your location</p>
+                    <?php if ($googleMapsKey !== ''): ?>
+                        <div id="map-controls">
+                            <div id="place-autocomplete-container" class="place-autocomplete-container"></div>
+                            <div class="map-actions">
+                                <button type="button" id="use-my-location-btn" class="map-btn map-btn-secondary" disabled>
+                                    Use my current location
+                                </button>
+                            </div>
+                            <div id="location-map" class="location-map" aria-label="Map for selecting your exact location"></div>
+                        </div>
+                    <?php endif; ?>
+
+                    <div id="manual-coordinates">
+                        <p>Enter your location coordinates below.</p>
+                        <div class="form-group">
+                            <label for="latitude">Latitude</label>
+                            <input type="number" id="latitude" name="latitude" step="any"
+                                placeholder="Example: 6.9271"
+                                value="<?= htmlspecialchars($old['latitude'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div class="form-group">
+                            <label for="longitude">Longitude</label>
+                            <input type="number" id="longitude" name="longitude" step="any"
+                                placeholder="Example: 79.8612"
+                                value="<?= htmlspecialchars($old['longitude'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                    </div>
+
+                    <p id="location-status" class="map-status" aria-live="polite"></p>
+
+                    <?php foreach (['latitude', 'longitude'] as $mapField): ?>
+                        <?php if (!empty($errors[$mapField])): ?>
+                            <p class="registration-group-error" role="alert">
+                                <?= htmlspecialchars(
+                                    $errors[$mapField][0],
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>
+                            </p>
+                            <?php break; ?>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </div>
+
                 <div class="form-submit-area">
                     <button
                         type="submit"
@@ -440,5 +493,12 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
         'UTF-8'
     ) ?>"
 ></script>
+<?php if ($googleMapsKey !== ''): ?>
+<script
+    async
+    onerror="handleGoogleMapsLoadError()"
+    src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
+></script>
+<?php endif; ?>
 </body>
 </html>

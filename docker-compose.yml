@@ -15,6 +15,7 @@ services:
       DB_DATABASE: ecolot_lk
       DB_USERNAME: app_user
       DB_PASSWORD: user_pass
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       NOTIFY_LK_USER_ID: ${NOTIFY_LK_USER_ID:-}
       NOTIFY_LK_API_KEY: ${NOTIFY_LK_API_KEY:-}
       NOTIFY_LK_SENDER_ID: ${NOTIFY_LK_SENDER_ID:-}

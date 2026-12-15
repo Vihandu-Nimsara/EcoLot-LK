@@ -8,6 +8,9 @@ return [
 
     'base_path' => getenv('APP_BASE_PATH') !== false ? getenv('APP_BASE_PATH') : '/EcoLot-LK/public',
 
+    // Google Maps API key from environment variable
+    'google_maps_api_key' => getenv('GOOGLE_MAPS_API_KEY') ?: '',
+
     'roles' => [
         'admin' => [
             'route_prefix' => '/admin',
