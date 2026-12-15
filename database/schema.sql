@@ -103,6 +103,8 @@ CREATE TABLE IF NOT EXISTS `public_profiles` (
     `user_id` BIGINT UNSIGNED NOT NULL,
     `postal_area_id` BIGINT UNSIGNED NOT NULL,
     `address` VARCHAR(500) NOT NULL,
+    `latitude` DECIMAL(10,7) NULL,     
+    `longitude` DECIMAL(10,7) NULL,
     PRIMARY KEY (`user_id`),
     KEY `idx_public_profiles_postal_area` (`postal_area_id`),
     CONSTRAINT `fk_public_profiles_user`
