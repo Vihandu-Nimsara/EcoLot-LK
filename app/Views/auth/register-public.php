@@ -361,94 +361,36 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                 </div>
 
                 <div class="form-group map-group">
-                    <label>
-                        Confirm Your Location on the Map
-                    </label>
+                    <p>Confirm your location</p>
+                    <?php if ($googleMapsKey !== ''): ?>
+                        <div id="map-controls">
+                            <div id="place-autocomplete-container" class="place-autocomplete-container"></div>
+                            <div class="map-actions">
+                                <button type="button" id="use-my-location-btn" class="map-btn map-btn-secondary" disabled>
+                                    Use my current location
+                                </button>
+                            </div>
+                            <div id="location-map" class="location-map" aria-label="Map for selecting your exact location"></div>
+                        </div>
+                    <?php endif; ?>
 
-                    <div
-                        id="place-autocomplete-container"
-                        class="place-autocomplete-container"
-                    ></div>
-
-                    <div class="map-actions">
-                        <button
-                            type="button"
-                            id="use-my-location-btn"
-                            class="map-btn map-btn-secondary"
-                        >
-                            Use my current location
-                        </button>
+                    <div id="manual-coordinates">
+                        <p>Enter your location coordinates below.</p>
+                        <div class="form-group">
+                            <label for="latitude">Latitude</label>
+                            <input type="number" id="latitude" name="latitude" step="any"
+                                placeholder="Example: 6.9271"
+                                value="<?= htmlspecialchars($old['latitude'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
+                        <div class="form-group">
+                            <label for="longitude">Longitude</label>
+                            <input type="number" id="longitude" name="longitude" step="any"
+                                placeholder="Example: 79.8612"
+                                value="<?= htmlspecialchars($old['longitude'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                        </div>
                     </div>
 
-                    <div
-                        id="location-map"
-                        class="location-map"
-                        data-maps-key-missing="<?= $googleMapsKey === '' ? '1' : '0' ?>"
-                        role="application"
-                        aria-label="Map for selecting your exact location"
-                    ></div>
-
-                    <p
-                        id="location-status"
-                        class="map-status"
-                        aria-live="polite"
-                    >
-                        Type your address and pick a suggestion, or click the map to place the pin.
-                    </p>
-
-
-<div id="manual-coordinates" class="manual-coordinates" hidden>
-    <p>
-        The map is unavailable. You can enter your location coordinates manually.
-    </p>
-
-    <div class="form-group">
-        <label for="manual-latitude">Latitude</label>
-        <input
-            type="number"
-            id="manual-latitude"
-            step="any"
-            placeholder="Example: 6.9271"
-        >
-    </div>
-
-    <div class="form-group">
-        <label for="manual-longitude">Longitude</label>
-        <input
-            type="number"
-            id="manual-longitude"
-            step="any"
-            placeholder="Example: 79.8612"
-        >
-    </div>
-
-    <button type="button" id="use-manual-coordinates" class="map-btn">
-        Confirm Coordinates
-    </button>
-</div>
-
-
-                    <input
-                        type="hidden"
-                        id="latitude"
-                        name="latitude"
-                        value="<?= htmlspecialchars(
-                            $old['latitude'] ?? '',
-                            ENT_QUOTES,
-                            'UTF-8'
-                        ) ?>"
-                    >
-
-                    <input
-                        type="hidden"
-                        id="longitude"
-                        name="longitude"
-                        value="<?= htmlspecialchars(
-                            $old['longitude'] ?? '',
-                            ENT_QUOTES,
-                            'UTF-8'
-                        ) ?>"
-                    >
+                    <p id="location-status" class="map-status" aria-live="polite"></p>
 
                     <?php foreach (['latitude', 'longitude'] as $mapField): ?>
                         <?php if (!empty($errors[$mapField])): ?>
@@ -554,8 +496,8 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
 <?php if ($googleMapsKey !== ''): ?>
 <script
     async
-    src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
     onerror="handleGoogleMapsLoadError()"
+    src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
 ></script>
 <?php endif; ?>
 </body>

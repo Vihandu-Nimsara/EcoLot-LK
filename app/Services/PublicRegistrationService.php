@@ -12,7 +12,7 @@ final class PublicRegistrationService
         '00700',
     ];
 
-        // Rough bounding box around Sri Lanka, used to reject impossible pins.
+    // Rough bounding box around Sri Lanka, used to reject impossible pins.
     private const LAT_MIN = 5.85;
     private const LAT_MAX = 9.90;
     private const LNG_MIN = 79.50;
@@ -97,7 +97,7 @@ final class PublicRegistrationService
                 'user_id' => $userId,
                 'postal_area_id' => $postalAreaId,
                 'address' => $input['address'],
-                'latitude' => round((float) $input['latitude'], 7),    
+                'latitude' => round((float) $input['latitude'], 7),
                 'longitude' => round((float) $input['longitude'], 7),
             ]);
 
@@ -120,7 +120,7 @@ final class PublicRegistrationService
 
         if ($latitude === '' || $longitude === '') {
             $errors['latitude'][] =
-                'Please mark your exact location on the map.';
+                'Select your location on the map or enter its latitude and longitude.';
 
             return;
         }

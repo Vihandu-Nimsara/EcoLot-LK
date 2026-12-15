@@ -218,8 +218,8 @@ class RegistrationController extends Controller
             ),
             'postal_code' => $this->postString('postal_code'),
             'address' => $this->postString('address'),
-            'latitude' => $this->postString('latitude'),    
-            'longitude' => $this->postString('longitude'), 
+            'latitude' => $this->postString('latitude'),
+            'longitude' => $this->postString('longitude'),
         ];
     }
 
