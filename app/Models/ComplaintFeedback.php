@@ -48,7 +48,8 @@ final class ComplaintFeedback extends Model
 
         return $this->query(
             "SELECT feedback_id, request_id, feedback_type, message,
-                    feedback_status, officer_response, submitted_at
+                    CASE WHEN feedback_status='CLOSED' THEN 'RESOLVED' ELSE feedback_status END AS feedback_status,
+                    officer_response, submitted_at
              FROM complaint_feedback
              WHERE public_user_id = :public_user_id
              ORDER BY submitted_at DESC, feedback_id DESC

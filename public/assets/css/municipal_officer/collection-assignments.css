@@ -3,90 +3,109 @@
     text-align: center;
 }
 
-.route-status.planned {
-    color: #6B7280;
-    background: #F3F4F6;
-}
+/* Unassign Confirmation Dialog */
 
-.route-status.assigned {
-    color: #1D4ED8;
-    background: #DDE9FF;
-}
-
-.route-status.in-progress {
-    color: #B45309;
-    background: #FFEDD5;
-}
-
-.route-status.completed {
-    color: #047857;
-    background: #D0FAE4;
-}
-
-.not-assigned {
-    color: #6B7280;
-    font-style: italic;
-}
-
-.route-action-btn {
-    min-width: 92px;
-}
-
-.route-dialog-card {
-    --officer-dialog-width: 620px;
-}
-
-.route-summary-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 20px;
-}
-
-.route-summary-grid > div {
-    padding: 11px;
-    background: #F5FAF7;
-    border: 1px solid #DFEAE2;
-    border-radius: 10px;
-}
-
-.route-summary-grid span {
-    display: block;
-    margin-bottom: 4px;
-    color: #66736B;
-    font-size: 0.6875rem;
-    font-weight: 650;
-    text-transform: uppercase;
-}
-
-.route-summary-grid strong {
+.unassign-dialog {
+    box-sizing: border-box;
+    width: min(460px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 32px);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: #203329;
-    font-size: 0.8125rem;
 }
 
-.route-manage-form {
-    display: grid;
-    gap: 18px;
-    margin-top: 20px;
+.unassign-dialog:not([open]) {
+    display: none;
 }
 
-.route-resource-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+.unassign-dialog::backdrop {
+    background: rgba(10, 29, 22, 0.60);
+    backdrop-filter: blur(4px);
 }
 
-.route-status-field {
-    grid-column: 1 / -1;
+.unassign-dialog-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: calc(100vh - 32px);
+    padding: 26px;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 24px 65px rgba(0, 0, 0, 0.20);
+}
+
+.unassign-dialog-content {
+    padding: 22px 0;
+}
+
+.unassign-warning {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px;
+    background: #FFF7F2;
+    border: 1px solid #F5DECF;
+    border-radius: 12px;
+}
+
+.unassign-warning strong {
+    font-size: 12px;
+    color: #A45D3F;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.unassign-warning span {
+    font-size: 15px;
+    font-weight: 700;
+    color: #29382F;
+}
+
+.unassign-dialog-note {
+    margin-top: 16px;
+    color: #6B7280;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.officer-app .unassign-danger-btn {
+    min-height: 38px;
+    padding: 9px 17px;
+    border: 1px solid #C63C38;
+    border-radius: 9px;
+    background: #C63C38;
+    color: white;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background 150ms ease;
+}
+
+.officer-app .unassign-danger-btn:hover {
+    background: #A72E2A;
+}
+
+.officer-app .unassign-danger-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+body.unassign-modal-open {
+    overflow: hidden;
 }
 
 @media (max-width: 600px) {
-    .route-summary-grid,
-    .route-resource-grid {
-        grid-template-columns: 1fr;
+    .unassign-dialog-card {
+        padding: 20px;
     }
 
-    .route-status-field {
-        grid-column: auto;
+    .unassign-dialog .officer-dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .unassign-dialog .officer-dialog-actions button {
+        width: 100%;
     }
 }

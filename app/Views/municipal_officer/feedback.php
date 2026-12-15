@@ -1,346 +1,105 @@
 <section class="feedback-page">
+    <div class="page-toolbar"><div><h1>Feedback Management</h1></div></div>
+    <?php require __DIR__.'/module-filters.php'; ?>
 
-    <div class="page-toolbar">
-
-        <div>
-            <h1>Feedback & Complaints</h1>
-
-            <p>
-                Review and manage feedback or complaints submitted by public users.
-            </p>
-        </div>
-
-    </div>
-
-    <section class="feedback-status-tabs" aria-label="Filter feedback by status">
-
-        <button type="button" class="feedback-tab active" data-feedback-status="" aria-pressed="true">
-            All
-            <span data-feedback-count>4</span>
-        </button>
-
-        <button type="button" class="feedback-tab" data-feedback-status="OPEN" aria-pressed="false">
-            Open
-            <span data-feedback-count>1</span>
-        </button>
-
-        <button type="button" class="feedback-tab" data-feedback-status="IN_REVIEW" aria-pressed="false">
-            In Review
-            <span data-feedback-count>1</span>
-        </button>
-
-        <button type="button" class="feedback-tab" data-feedback-status="RESOLVED" aria-pressed="false">
-            Resolved
-            <span data-feedback-count>1</span>
-        </button>
-
-        <button type="button" class="feedback-tab" data-feedback-status="CLOSED" aria-pressed="false">
-            Closed
-            <span>1</span>
-        </button>
-
-    </section>
-
-    <section class="feedback-list-card">
-
-        <div class="feedback-list-heading">
-
-            <div>
-                <h2>Feedback Records</h2>
-
-                <p>
-                    View feedback details and track the current review status.
-                </p>
-
-                <span class="feedback-result-count officer-result-count" data-feedback-result-count role="status" aria-live="polite">4 records shown</span>
-            </div>
-
-        </div>
-
-        <div class="feedback-table-wrapper">
-
-            <table class="feedback-table">
-
-                <thead>
-
-                    <tr>
-                        <th>Feedback ID</th>
-                        <th>Submitted By</th>
-                        <th>Related Request</th>
-                        <th>Subject</th>
-                        <th>Submitted At</th>
-                        <th>Status</th>
-                        <th>Action</th>
+    <section class="feedback-list-card officer-feedback-results">
+        <h2>Feedback</h2>
+        <p class="officer-result-count"><?= (int) $listing['total'] ?> matching records</p>
+        <?php if (!$listing['rows']): ?>
+            <p class="officer-empty-state">No feedback matches these filters.</p>
+        <?php else: ?>
+            <div class="feedback-table-wrapper officer-scan-wrapper"><table class="feedback-table officer-scan-table" role="table">
+                <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Feedback</th><th role="columnheader" scope="col">Submitted by</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Action</th></tr></thead>
+                <tbody role="rowgroup">
+                <?php foreach ($listing['rows'] as $feedback): ?>
+                    <tr role="row">
+                        <td role="cell" class="scan-primary"><strong><?= $escape(ucfirst(strtolower($feedback['feedback_type']))) ?> #<?= (int) $feedback['feedback_id'] ?></strong>
+                            <small class="feedback-secondary-text"><?= $escape(mb_strimwidth($feedback['message'], 0, 100, '…', 'UTF-8')) ?></small>
+                        </td>
+                        <td role="cell"><?= $escape($feedback['public_name']) ?><small class="feedback-secondary-text"><?= $escape($feedback['submitted_at']) ?></small></td>
+                        <td role="cell" class="scan-status"><span class="feedback-status <?= $escape(strtolower(str_replace('_', '-', $feedback['feedback_status']))) ?>" data-status="<?= $escape($feedback['feedback_status']) ?>"><?= $escape(OfficerFeedback::LABELS[$feedback['feedback_status']]) ?></span></td>
+                        <td role="cell" class="scan-action"><a class="secondary-btn" href="<?= $escape($link(['id' => $feedback['feedback_id']])) ?>#module-details"><?= $feedback['feedback_status'] === 'RESOLVED' ? 'View Details' : 'Review Feedback' ?></a></td>
                     </tr>
-
-                </thead>
-
-                <tbody data-feedback-table-body>
-
-                    <tr data-feedback-id="FB-001" data-feedback-status="OPEN" data-message="The scheduled collection vehicle did not arrive during the confirmed pickup window. Please check and provide a new collection time.">
-
-                        <td>
-                            FB-001
-                        </td>
-
-                        <td>
-                            <div class="user-cell">
-                                <span class="user-name">
-                                    Kasun Perera
-                                </span>
-
-                                <span class="user-email">
-                                    kasun.perera@example.com
-                                </span>
-                            </div>
-                        </td>
-
-                        <td>
-                            <button type="button" class="request-link" data-related-request>
-                                REQ-1036
-                            </button>
-                        </td>
-
-                        <td>
-                            Missed scheduled pickup
-                        </td>
-
-                        <td>
-                            09 Jul 2026
-                            <br>
-                            13:57
-                        </td>
-
-                        <td>
-                            <span class="feedback-status open">
-                                OPEN
-                            </span>
-                        </td>
-
-                        <td>
-                            <button
-                                type="button"
-                                class="feedback-action-btn primary-action">
-                                Review
-                            </button>
-                        </td>
-
-                    </tr>
-
-                    <tr data-feedback-id="FB-002" data-feedback-status="IN_REVIEW" data-message="Please confirm whether the collection team will arrive in the morning or afternoon so someone can be available.">
-
-                        <td>
-                            FB-002
-                        </td>
-
-                        <td>
-                            <div class="user-cell">
-                                <span class="user-name">
-                                    Dilini Silva
-                                </span>
-
-                                <span class="user-email">
-                                    dilini.silva@example.com
-                                </span>
-                            </div>
-                        </td>
-
-                        <td>
-                            <button type="button" class="request-link" data-related-request>
-                                REQ-1040
-                            </button>
-                        </td>
-
-                        <td>
-                            Collection time clarification
-                        </td>
-
-                        <td>
-                            09 Jul 2026
-                            <br>
-                            13:57
-                        </td>
-
-                        <td>
-                            <span class="feedback-status in-review">
-                                IN REVIEW
-                            </span>
-                        </td>
-
-                        <td>
-                            <button
-                                type="button"
-                                class="feedback-action-btn secondary-action">
-                                Continue
-                            </button>
-                        </td>
-
-                    </tr>
-
-                    <tr data-feedback-id="FB-003" data-feedback-status="RESOLVED" data-message="The collection issue was resolved after the officer contacted the assigned team. Thank you for the support.">
-
-                        <td>
-                            FB-003
-                        </td>
-
-                        <td>
-                            <div class="user-cell">
-                                <span class="user-name">
-                                    Amal Fernando
-                                </span>
-
-                                <span class="user-email">
-                                    amal.fernando@example.com
-                                </span>
-                            </div>
-                        </td>
-
-                        <td>
-                            <button type="button" class="request-link" data-related-request>
-                                REQ-1043
-                            </button>
-                        </td>
-
-                        <td>
-                            Pickup issue resolved
-                        </td>
-
-                        <td>
-                            08 Jul 2026
-                            <br>
-                            16:20
-                        </td>
-
-                        <td>
-                            <span class="feedback-status resolved">
-                                RESOLVED
-                            </span>
-                        </td>
-
-                        <td>
-                            <button
-                                type="button"
-                                class="feedback-action-btn secondary-action">
-                                View
-                            </button>
-                        </td>
-
-                    </tr>
-
-                    <tr data-feedback-id="FB-004" data-feedback-status="CLOSED" data-message="The collection service was professional and the team handled all items carefully.">
-
-                        <td>
-                            FB-004
-                        </td>
-
-                        <td>
-                            <div class="user-cell">
-                                <span class="user-name">
-                                    Ishara Jayasinghe
-                                </span>
-
-                                <span class="user-email">
-                                    ishara.jayasinghe@example.com
-                                </span>
-                            </div>
-                        </td>
-
-                        <td>
-                            <button type="button" class="request-link" data-related-request>
-                                REQ-1044
-                            </button>
-                        </td>
-
-                        <td>
-                            General collection feedback
-                        </td>
-
-                        <td>
-                            07 Jul 2026
-                            <br>
-                            11:45
-                        </td>
-
-                        <td>
-                            <span class="feedback-status closed">
-                                CLOSED
-                            </span>
-                        </td>
-
-                        <td>
-                            <button
-                                type="button"
-                                class="feedback-action-btn secondary-action">
-                                View
-                            </button>
-                        </td>
-
-                    </tr>
-
+                <?php endforeach; ?>
                 </tbody>
-
-            </table>
-
-        </div>
-
-        <div class="feedback-empty-state officer-empty-state" data-feedback-empty-state hidden>
-            No feedback records match this status.
-        </div>
-
+            </table></div>
+        <?php endif; ?>
+        <?php if ($listing['pages'] > 1): ?>
+            <nav class="module-pagination" aria-label="Feedback pages">
+                <?php if ($filters['page'] > 1): ?><a class="secondary-btn" href="<?= $escape($link(['page' => $filters['page'] - 1])) ?>">Previous</a><?php endif; ?>
+                <span>Page <?= (int) $filters['page'] ?> of <?= (int) $listing['pages'] ?></span>
+                <?php if ($filters['page'] < $listing['pages']): ?><a class="secondary-btn" href="<?= $escape($link(['page' => $filters['page'] + 1])) ?>">Next</a><?php endif; ?>
+            </nav>
+        <?php endif; ?>
     </section>
 
+    <?php if ($selected): $feedback = $selected; $transitions = OfficerFeedback::transitions($feedback['feedback_status']); ?>
+        <dialog class="feedback-review-dialog" id="module-details" aria-labelledby="feedback-dialog-title" data-feedback-dialog open>
+            <header class="feedback-dialog-header">
+                <div>
+                    <h2 id="feedback-dialog-title"><?= $transitions ? 'Review Feedback' : 'Feedback Details' ?></h2>
+                    <p class="feedback-secondary-text"><?= $escape(ucfirst(strtolower($feedback['feedback_type']))) ?> #<?= (int) $feedback['feedback_id'] ?></p>
+                </div>
+                <a class="secondary-btn" data-feedback-dismiss href="<?= $escape($link()) ?>" autofocus>Close</a>
+            </header>
+            <div class="feedback-dialog-body">
+                <?php foreach ($errors as $error): ?><p class="officer-form-error" role="alert"><?= $escape($error) ?></p><?php endforeach; ?>
+                <?php if ($notice): ?><p class="module-notice" role="status"><?= $escape($notice) ?></p><?php endif; ?>
+                <span class="feedback-status <?= $escape(strtolower(str_replace('_', '-', $feedback['feedback_status']))) ?>"><?= $escape(OfficerFeedback::LABELS[$feedback['feedback_status']]) ?></span>
+                <p class="feedback-secondary-text"><?= $escape($feedback['public_name']) ?> · <?= $escape($feedback['submitted_at']) ?></p>
+                <p class="feedback-public-message"><?= $escape($feedback['message']) ?></p>
+                <?php if ($feedback['request_id'] !== null): ?>
+                    <details class="feedback-disclosure">
+                        <summary>Related request #<?= (int) $feedback['request_id'] ?></summary>
+                        <p class="feedback-secondary-text"><?= $escape($feedback['request_status']) ?> · SCH-<?= (int) $feedback['schedule_id'] ?> · <?= $escape($feedback['area_name']) ?> · <?= $escape($feedback['collection_date']) ?></p>
+                        <?php if ($feedback['submission_id'] !== null): ?>
+                            <a class="secondary-btn" href="<?= $escape($basePath . '/officer/collection-records?submission_id=' . (int)$feedback['submission_id'] . '#collection-details') ?>">View Collection Review</a>
+                        <?php else: ?>
+                            <a class="secondary-btn" href="<?= $escape($basePath . '/officer/area-schedules/' . (int)$feedback['schedule_id']) ?>">View Collection Schedule</a>
+                        <?php endif; ?>
+                    </details>
+                <?php endif; ?>
+
+                <?php if ($transitions): ?>
+                    <form class="feedback-review-form" method="post" action="<?= $escape($url . '/' . $feedback['feedback_id'] . '/review?' . http_build_query($filters)) ?>" data-officer-confirm="Save this feedback status and response?">
+                        <input type="hidden" name="_csrf_token" value="<?= $escape($csrfToken) ?>">
+                        <input type="hidden" name="expected" value="<?= $escape($feedback['feedback_status']) ?>">
+                        <input type="hidden" name="expected_feedback" value="<?= $escape(OfficerFeedback::version($feedback)) ?>">
+                        <div class="form-group"><label for="feedback-status">Next status</label><select name="status" id="feedback-status">
+                            <?php foreach ($transitions as $status): ?><option value="<?= $escape($status) ?>" <?= $formValue('status') === $status ? 'selected' : '' ?>><?= $escape($status === $feedback['feedback_status'] ? 'Keep In Review and save progress' : OfficerFeedback::LABELS[$status]) ?></option><?php endforeach; ?>
+                        </select></div>
+                        <div class="form-group"><label for="feedback-response">Officer response</label><textarea id="feedback-response" name="response" rows="4" maxlength="2000" aria-describedby="feedback-response-help"><?= $escape($formValue('response', $feedback['officer_response'] ?? '')) ?></textarea>
+                            <small id="feedback-response-help" class="feedback-secondary-text">Required to save progress or resolve feedback.</small>
+                        </div>
+                        <div class="feedback-form-actions"><button class="primary-btn" data-confirm-trigger disabled>Save Update</button></div>
+                    </form>
+                    <?php if ($feedback['can_release']): ?>
+                        <details class="feedback-disclosure">
+                            <summary>Return to area queue</summary>
+                            <form class="feedback-review-form" method="post" action="<?= $escape($url . '/' . $feedback['feedback_id'] . '/review?' . http_build_query($filters)) ?>" data-officer-confirm="Return this feedback for another Officer in the area to pick up?">
+                                <input type="hidden" name="_csrf_token" value="<?= $escape($csrfToken) ?>">
+                                <input type="hidden" name="action" value="release">
+                                <input type="hidden" name="expected_feedback" value="<?= $escape(OfficerFeedback::version($feedback)) ?>">
+                                <div class="form-group"><label for="return-feedback-note">Reason (required)</label><textarea id="return-feedback-note" name="note" maxlength="500" required></textarea></div>
+                                <button class="secondary-btn" data-confirm-trigger disabled>Return to Area Queue</button>
+                            </form>
+                        </details>
+                    <?php endif; ?>
+                    <noscript><p>Enable JavaScript to confirm feedback updates.</p></noscript>
+                <?php elseif ($feedback['officer_response'] !== null && $feedback['officer_response'] !== ''): ?>
+                    <h3 class="feedback-response-title">Officer response</h3>
+                    <p class="module-message"><?= $escape($feedback['officer_response']) ?></p>
+                <?php endif; ?>
+                <?php if ($feedback['history']): ?>
+                    <details class="feedback-disclosure">
+                        <summary>Management history</summary>
+                        <?php $history = $feedback['history']; $showHistoryHeading = false; require __DIR__.'/module-history.php'; ?>
+                    </details>
+                <?php elseif ($feedback['reviewer_name'] !== null): ?>
+                    <p class="feedback-secondary-text">Reviewed by <?= $escape($feedback['reviewer_name']) ?> · <?= $escape($feedback['reviewed_at']) ?></p>
+                <?php endif; ?>
+            </div>
+        </dialog>
+        <?php require __DIR__.'/module-confirmation.php'; ?>
+    <?php elseif ($notice): ?><p class="module-notice" role="status"><?= $escape($notice) ?></p><?php endif; ?>
 </section>
-
-<div class="feedback-dialog officer-dialog" data-feedback-dialog hidden>
-    <section class="feedback-dialog-card officer-dialog-card" role="dialog" aria-modal="true" aria-labelledby="feedback-dialog-title">
-        <div class="feedback-dialog-header officer-dialog-header">
-            <div>
-                <span class="dialog-eyebrow" data-feedback-dialog-eyebrow>Feedback record</span>
-                <h2 id="feedback-dialog-title" data-feedback-dialog-title>Review Feedback</h2>
-                <p data-feedback-dialog-description>Review the public submission and record an officer response.</p>
-            </div>
-            <button type="button" class="feedback-dialog-close officer-dialog-close" aria-label="Close feedback details" data-close-feedback-dialog>×</button>
-        </div>
-
-        <div class="feedback-summary-grid-dialog">
-            <div><span>Submitted By</span><strong data-dialog-feedback-user></strong></div>
-            <div><span>Related Request</span><strong data-dialog-feedback-request></strong></div>
-            <div><span>Submitted Date</span><strong data-dialog-feedback-date></strong></div>
-        </div>
-
-        <div class="feedback-message-card">
-            <span>Subject</span>
-            <strong data-dialog-feedback-subject></strong>
-            <p data-dialog-feedback-message></p>
-        </div>
-
-        <div class="related-request-preview" data-related-request-preview hidden>
-            <div><span>Request</span><strong data-preview-request-id></strong></div>
-            <div><span>Schedule</span><strong data-preview-schedule></strong></div>
-            <div><span>Request Status</span><strong data-preview-request-status></strong></div>
-        </div>
-
-        <form class="feedback-review-form" data-feedback-review-form>
-            <div class="form-group">
-                <label for="feedback-review-status">Feedback Status</label>
-                <select id="feedback-review-status" name="status" required>
-                    <option value="OPEN">OPEN</option>
-                    <option value="IN_REVIEW">IN REVIEW</option>
-                    <option value="RESOLVED">RESOLVED</option>
-                    <option value="CLOSED">CLOSED</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="feedback-officer-response">Officer Response</label>
-                <textarea id="feedback-officer-response" name="response" rows="4" maxlength="320" placeholder="Write the response or resolution note"></textarea>
-            </div>
-            <p class="feedback-form-error officer-form-error" role="alert" data-feedback-form-error hidden></p>
-            <div class="feedback-dialog-actions officer-dialog-actions">
-                <button type="button" class="secondary-btn" data-close-feedback-dialog>Cancel</button>
-                <button type="submit" class="primary-btn" data-feedback-submit>Save Update</button>
-            </div>
-        </form>
-    </section>
-</div>
-
-<div class="feedback-toast officer-toast" role="status" aria-live="polite" data-feedback-toast hidden>Feedback update saved in this browser.</div>
