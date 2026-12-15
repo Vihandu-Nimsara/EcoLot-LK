@@ -65,10 +65,6 @@ Environment variables (set in your PHP/Apache process; `.env` is not auto-loaded
 
 - `APP_ENV`: defaults to `local`; `APP_DEBUG`: defaults to `false`.
 - `APP_BASE_PATH`: defaults to `/EcoLot-LK/public`.
-- `GOOGLE_MAPS_API_KEY` enables Google Maps and address search on public
-  registration. Without it or if Google Maps fails, Leaflet 1.9.4 loads
-  tiles from OpenStreetMap. Manual coordinates remain available if neither
-  provider loads. Docker Compose reads the key from the shell or local `.env`.
 - `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`:
   defaults match local XAMPP. Use a dedicated database user in deployment.
 - `SESSION_COOKIE_SECURE=true`: enforce secure cookies when HTTPS terminates

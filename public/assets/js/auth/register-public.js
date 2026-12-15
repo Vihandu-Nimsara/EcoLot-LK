@@ -1,7 +1,6 @@
 (function () {
     "use strict";
 
-    const leafletBase = new URL("../../vendor/leaflet/", document.currentScript.src);
     const form = document.querySelector(".public-registration-page .registration-form");
     if (!form) {
         return;
@@ -17,7 +16,7 @@
     const autocompleteBox = document.getElementById("place-autocomplete-container");
 
     const bounds = { south: 5.85, west: 79.5, north: 9.9, east: 81.95 };
-    let googleUnavailable = false;
+    let mapUnavailable = false;
     let loadTimeout;
 
     function showStatus(message, isError = false) {
@@ -34,104 +33,14 @@
         return { lat: latitude.valueAsNumber, lng: longitude.valueAsNumber };
     }
 
-    function requestLocation(selectLocation) {
-        if (!navigator.geolocation) {
-            showStatus("Location is unavailable. Click the map to place your pin.", true);
-            return;
-        }
-        showStatus("Getting your location...");
-        navigator.geolocation.getCurrentPosition(
-            ({ coords }) => selectLocation(coords.latitude, coords.longitude, true),
-            () => showStatus("Could not get your location. Click the map to place your pin.", true),
-            { enableHighAccuracy: true, timeout: 10000 }
-        );
-    }
-
-    function showManualCoordinates() {
+    function showFallback() {
         clearTimeout(loadTimeout);
-        googleUnavailable = true;
+        mapUnavailable = true;
         if (mapControls) {
             mapControls.hidden = true;
         }
         manualCoordinates.hidden = false;
         showStatus("The map is unavailable. Enter your latitude and longitude manually.", true);
-    }
-
-    function showFallback() {
-        if (googleUnavailable) return;
-        googleUnavailable = true;
-        clearTimeout(loadTimeout);
-        loadTimeout = setTimeout(showManualCoordinates, 12000);
-
-        // Detach Google Maps so a late callback cannot overwrite the backup map.
-        const container = mapElement.cloneNode(false);
-        container.removeAttribute("style");
-        mapElement.replaceWith(container);
-        autocompleteBox.hidden = true;
-        const button = locateButton.cloneNode(true);
-        button.disabled = true;
-        locateButton.replaceWith(button);
-        showStatus("Loading map...");
-
-        const css = document.createElement("link");
-        css.rel = "stylesheet";
-        css.href = new URL("leaflet.css", leafletBase);
-        const script = document.createElement("script");
-        script.src = new URL("leaflet.js", leafletBase);
-        css.onerror = script.onerror = showManualCoordinates;
-        css.onload = () => document.head.appendChild(script);
-        script.onload = () => {
-            if (mapControls.hidden) return;
-            try {
-                initBackupMap(container, button);
-            } catch (error) {
-                showManualCoordinates();
-            }
-        };
-        document.head.appendChild(css);
-    }
-
-    function initBackupMap(container, button) {
-        const L = window.L;
-        const map = L.map(container).setView([6.9271, 79.8612], 12);
-        const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        });
-        let marker;
-        function select(lat, lng, zoom = false) {
-            if (mapControls.hidden) return;
-            if (!validLocation(lat, lng)) {
-                if (marker) marker.setLatLng(enteredLocation());
-                showStatus("Choose a location within the supported area.", true);
-                return;
-            }
-            latitude.value = lat.toFixed(7);
-            longitude.value = lng.toFixed(7);
-            if (!marker) {
-                marker = L.marker([lat, lng], { draggable: true }).addTo(map);
-                marker.on("dragend", () => {
-                    const point = marker.getLatLng();
-                    select(point.lat, point.lng);
-                });
-            } else {
-                marker.setLatLng([lat, lng]);
-            }
-            if (zoom) map.setView([lat, lng], 18);
-            showStatus("Location selected. You can drag the pin to adjust it.");
-        }
-        tiles.once("tileload", () => {
-            if (mapControls.hidden) return;
-            clearTimeout(loadTimeout);
-            manualCoordinates.hidden = true;
-            button.disabled = false;
-            if (!marker) showStatus("Click the map to place your pin.");
-        });
-        const { lat, lng } = enteredLocation();
-        if (validLocation(lat, lng)) select(lat, lng, true);
-        tiles.addTo(map);
-        map.on("click", ({ latlng }) => select(latlng.lat, latlng.lng));
-        button.addEventListener("click", () => requestLocation(select));
     }
 
     window.handleGoogleMapsLoadError = showFallback;
@@ -143,7 +52,7 @@
                 google.maps.importLibrary("maps"),
                 google.maps.importLibrary("marker")
             ]);
-            if (googleUnavailable) {
+            if (mapUnavailable) {
                 return;
             }
 
@@ -162,7 +71,7 @@
             let lastValidLocation;
 
             function selectLocation(lat, lng, zoomIn = false) {
-                if (googleUnavailable) {
+                if (mapUnavailable) {
                     return;
                 }
                 if (!validLocation(lat, lng)) {
@@ -201,7 +110,18 @@
             map.addListener("click", ({ latLng }) => {
                 selectLocation(latLng.lat(), latLng.lng());
             });
-            locateButton.addEventListener("click", () => requestLocation(selectLocation));
+            locateButton.addEventListener("click", () => {
+                if (!navigator.geolocation) {
+                    showStatus("Location is unavailable. Click the map to place your pin.", true);
+                    return;
+                }
+                showStatus("Getting your location...");
+                navigator.geolocation.getCurrentPosition(
+                    ({ coords }) => selectLocation(coords.latitude, coords.longitude, true),
+                    () => showStatus("Could not get your location. Click the map to place your pin.", true),
+                    { enableHighAccuracy: true, timeout: 10000 }
+                );
+            });
 
             const { lat, lng } = enteredLocation();
             if (validLocation(lat, lng)) {
@@ -215,7 +135,7 @@
 
             try {
                 const { PlaceAutocompleteElement } = await google.maps.importLibrary("places");
-                if (googleUnavailable) {
+                if (mapUnavailable) {
                     return;
                 }
                 const autocomplete = new PlaceAutocompleteElement({ includedRegionCodes: ["lk"] });
@@ -242,7 +162,7 @@
 
     if (mapElement) {
         loadTimeout = setTimeout(showFallback, 10000);
-        manualCoordinates.addEventListener("input", showManualCoordinates, { once: true });
+        manualCoordinates.addEventListener("input", showFallback, { once: true });
     }
 
     form.addEventListener("submit", (event) => {
