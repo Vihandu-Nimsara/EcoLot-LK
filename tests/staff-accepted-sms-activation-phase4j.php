@@ -67,11 +67,32 @@ try {
     $db->exec("INSERT INTO users (user_id,full_name,mobile_number,password_hash,role,account_status)
         VALUES (1,'Fictional Admin','0710001001','unused','ADMIN','ACTIVE')");
     $db->exec('INSERT INTO administrators (user_id) VALUES (1)');
+    [$native, $nativeErrors] = StaffApplicationService::validate([
+        'full_name' => 'Fictional Online Collector', 'email' => 'ONLINE@example.test',
+        'mobile_number' => '0770000003', 'requested_role' => 'COLLECTOR',
+        'organization_name' => 'Fictional Council', 'employee_reference' => 'ONLINE-FIXTURE',
+    ]);
+    phaseJCheck($nativeErrors === [], 'Native application normalizes valid applicant details');
+    $intake = new StaffApplicationService();
+    $submission = bin2hex(random_bytes(32));
+    $intake->submit($db, $native, $submission);
+    $intake->submit($db, $native, $submission);
+    $intake->submit($db, $native, bin2hex(random_bytes(32)));
+    $nativeId = (int) $db->query("SELECT request_id FROM staff_account_requests
+        WHERE source_system='NATIVE_WEB' AND request_status='PENDING' AND email='online@example.test'")->fetchColumn();
+    phaseJCheck($nativeId > 0 && (int) $db->query("SELECT COUNT(*) FROM staff_account_requests WHERE source_system='NATIVE_WEB'")->fetchColumn() === 1
+        && (int) $db->query('SELECT COUNT(*) FROM users')->fetchColumn() === 1
+        && (int) $db->query('SELECT COUNT(*) FROM staff_activation_tokens')->fetchColumn() === 0
+        && (int) $db->query('SELECT COUNT(*) FROM staff_activation_sms_outbox')->fetchColumn() === 0,
+        'Native intake and replays create one pending request without credentials or SMS');
+    phaseJDenied(fn() => (new AdminStaffRequestReviewService($db))->review(
+        $nativeId, 1, 'APPROVE', 'Fictional request without verification', false),
+        'Native request still requires independent appointment verification');
     $importer = new StaffAccountRequestCsvImporter();
     phaseJCheck($importer->import(
         $root . '/docs/samples/staff-account-requests-sample.csv', $db)['inserted'] === 2,
         'Imported two fictional staff requests');
-    foreach ([3, 4] as $n) {
+    foreach ([4] as $n) {
         $insert = $db->prepare(
             "INSERT INTO staff_account_requests
              (source_response_key, submitted_at, full_name, email, mobile_number,

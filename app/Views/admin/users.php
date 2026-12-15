@@ -14,7 +14,7 @@ $userUrl = rtrim((string) $basePath, '/') . '/admin/users';
         <div>
             <h1><?= $mode === 'requests' ? 'Staff Account Requests' : ($mode === 'staff' ? 'Staff Management' : 'System Users') ?></h1>
             <p><?= $mode === 'requests'
-                ? 'Review imported staff account requests.'
+                ? 'Review staff account applications.'
                 : ($mode === 'staff' ? 'View registered Municipal Officers and Collectors.' : 'Review system access across EcoLot LK.') ?></p>
         </div>
     </div>

@@ -19,11 +19,11 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
     ]);
 };
 ?>
-<section class="staff-requests-live" data-staff-requests-live aria-label="Imported staff account requests">
+<section class="staff-requests-live" data-staff-requests-live aria-label="Staff account applications">
     <div class="srl-intro">
         <div>
-            <h2>Imported Account Requests</h2>
-            <p>Imported Google Sheets requests. Appointment reviews are audited; account staging and SMS delivery are separate, guarded steps.</p>
+            <h2>Staff Account Applications</h2>
+            <p>Review online and imported applications. Appointment reviews are audited. Account staging and SMS delivery are separate, guarded steps.</p>
         </div>
     </div>
     <?php $reviewNotice = Session::pullFlash('staff_request_review_notice'); ?>
@@ -38,12 +38,12 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
         </div>
     <?php elseif ($state !== 'ready'): ?>
         <div class="srl-message srl-error" role="alert">
-            <strong>Unable to load imported requests.</strong>
+            <strong>Unable to load staff requests.</strong>
             Please check the application log. Existing staff accounts are unaffected.
         </div>
     <?php else: ?>
         <div class="sar-summary" aria-label="Real account request counts">
-            <div class="sar-metric"><span>All Requests</span><strong><?= (int) ($summary['total'] ?? 0) ?></strong><small>Imported applications</small></div>
+            <div class="sar-metric"><span>All Requests</span><strong><?= (int) ($summary['total'] ?? 0) ?></strong><small>Online and imported applications</small></div>
             <div class="sar-metric"><span>Pending Review</span><strong><?= (int) ($summary['pending'] ?? 0) ?></strong><small>Awaiting verification</small></div>
             <div class="sar-metric"><span>Approved</span><strong><?= (int) ($summary['approved'] ?? 0) ?></strong><small>Reviewed applications</small></div>
             <div class="sar-metric"><span>Rejected</span><strong><?= (int) ($summary['rejected'] ?? 0) ?></strong><small>Declined applications</small></div>
@@ -77,7 +77,7 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
                 <button type="submit" class="sar-primary">Filter</button>
             </form>
             <?php if ($rows === []): ?>
-                <p class="sar-empty">No imported requests match these filters.</p>
+                <p class="sar-empty">No staff requests match these filters.</p>
             <?php else: ?>
                 <div class="sar-table-wrap">
                     <table class="sar-table">
@@ -110,6 +110,7 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
                                             <button type="button" class="srl-close" data-srl-close>Close</button>
                                         </div>
                                         <dl class="sar-details">
+                                            <dt>Source</dt><dd><?= ($request['source_system'] ?? '') === 'NATIVE_WEB' ? 'Online application' : 'Imported application' ?></dd>
                                             <dt>Submitted</dt><dd><?= $h($request['submitted_at']) ?></dd>
                                             <dt>Full Name</dt><dd><?= $h($request['full_name']) ?></dd>
                                             <dt>Mobile</dt><dd><?= $h($request['mobile_number']) ?></dd>
@@ -122,7 +123,7 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
                                             <dt>Review note</dt><dd><?= $h($request['review_note'] ?: 'Not reviewed') ?></dd>
                                         </dl>
                                         <?php if ($status === 'PENDING'): ?>
-                                            <p class="sar-guidance">Google Form details are applicant-provided, not evidence of employment. Contact the issuing institution and independently verify the staff appointment before approving.</p>
+                                            <p class="sar-guidance">Applicants provide these details. Contact the issuing institution through its official channels to independently verify the appointment and contact details before approving.</p>
                                             <form class="srl-review-form" method="post" action="<?= $h($reviewUrl) ?>">
                                                 <h4>Approve request</h4>
                                                 <input type="hidden" name="_csrf_token" value="<?= $h(Csrf::token()) ?>">

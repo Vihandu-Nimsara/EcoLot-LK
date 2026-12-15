@@ -10,6 +10,8 @@ return static function (Router $router, array $app): void {
     $router->post('/logout', 'AuthController@logout');
 
     $router->get('/register', 'RegistrationController@index');
+    $router->get('/register/staff', 'StaffApplicationController@show');
+    $router->post('/register/staff', 'StaffApplicationController@submit');
     $router->get('/register/public', 'RegistrationController@publicForm');
     $router->post('/register/public', 'RegistrationController@submitPublic');
     $router->get('/register/recycler', 'RegistrationController@recyclerForm');

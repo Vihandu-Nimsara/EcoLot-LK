@@ -110,9 +110,9 @@
                 <button type="button" data-account-chooser-open>Create an account</button>
             </p>
             <p class="staff-activation-link">Already approved as staff? <a href="<?= htmlspecialchars($basePath . '/staff/activate', ENT_QUOTES, 'UTF-8') ?>">Enter one-time activation code</a></p>
-            <?php if (!empty($staffApplicationFormUrl)): ?>
-                <p class="staff-application-link">Not registered yet? <a href="<?= htmlspecialchars((string) $staffApplicationFormUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Apply for Staff Account (Google Form)</a></p>
-            <?php endif; ?>
+            <p class="staff-application-link">Municipal Officer or Collector?
+                <a href="<?= htmlspecialchars($basePath . '/register/staff', ENT_QUOTES, 'UTF-8') ?>">Apply for a Staff account</a>
+            </p>
         </div>
 
         <div class="login-leaf-artwork" aria-hidden="true">
@@ -174,13 +174,9 @@
             <article class="account-option">
                 <div>
                     <h3>Municipal Officer / Collector</h3>
-                    <p>Apply for a staff account using the official Google Form. An Admin must independently verify and approve your appointment before provisioning.</p>
+                    <p>An Administrator independently verifies your appointment before approving Staff access.</p>
                 </div>
-                <?php if (!empty($staffApplicationFormUrl)): ?>
-                    <a href="<?= htmlspecialchars((string) $staffApplicationFormUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">Open Google Form</a>
-                <?php else: ?>
-                    <span class="account-option-unavailable">Application form not yet configured</span>
-                <?php endif; ?>
+                <a href="<?= htmlspecialchars($basePath . '/register/staff', ENT_QUOTES, 'UTF-8') ?>">Apply</a>
             </article>
         </div>
     </section>

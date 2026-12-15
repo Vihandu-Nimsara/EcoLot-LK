@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Read-only Admin directory for imported staff account requests. */
+/** Read-only Admin directory for staff account requests. */
 final class AdminStaffRequestDirectory extends Model
 {
     protected string $table = 'staff_account_requests';
@@ -75,7 +75,7 @@ final class AdminStaffRequestDirectory extends Model
         $offset = ($page - 1) * $pageSize;
         // Limit/offset are bounded integers, never interpolated user strings.
         $rows = $this->query(
-            'SELECT request_id, submitted_at, full_name, email, mobile_number,
+            'SELECT request_id, source_system, submitted_at, full_name, email, mobile_number,
                     requested_role, organization_name, employee_reference,
                     request_status, reviewed_at, review_note, created_user_id,
                     sms_delivery_status
