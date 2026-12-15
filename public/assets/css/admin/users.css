@@ -316,8 +316,19 @@
 .admin-app .staff-account-form input:focus-visible { outline: 2px solid var(--admin-green-800); outline-offset: 2px; }
 .admin-app .staff-account-form button { grid-column: 1 / -1; justify-self: start; }
 .admin-app .staff-account-danger { border-inline-start: 3px solid var(--admin-danger); }
-.admin-app .staff-account-danger summary { color: var(--admin-danger); font-weight: 650; cursor: pointer; }
-.admin-app .staff-account-confirmation { align-self: center; }
+.admin-app .staff-account-danger h2 { color: var(--admin-danger); }
+.admin-app .staff-account-danger > p { margin: 8px 0 16px; line-height: 1.5; }
+.admin-app .staff-account-danger .staff-account-form { grid-template-columns: minmax(0, 1fr); max-width: 40rem; }
+.admin-app .staff-account-confirmation { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.admin-app .staff-account-confirmation input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--admin-danger); }
+.admin-app .staff-account-page .staff-account-error {
+    color: var(--admin-danger);
+    background: var(--admin-surface);
+    border-color: currentColor;
+}
+.admin-app .staff-account-danger :is(input, button):focus-visible { outline-color: var(--admin-danger); }
+.admin-app .staff-account-danger input:user-invalid { border-color: var(--admin-danger); }
+.admin-app .staff-account-danger .reject-btn:disabled { color: var(--admin-muted); background: var(--admin-surface); border-color: var(--admin-border); }
 .admin-app .directory-filter-summary { margin: 0 0 12px; color: var(--admin-muted); font-size: .875rem; }
 .admin-app .users-page .srl-review-dialog { padding: 0 20px 20px; }
 .admin-app .users-page .srl-review-header {

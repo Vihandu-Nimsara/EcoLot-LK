@@ -59,11 +59,16 @@ final class AdminStaffService
         $reason = trim($reason);
         if (!$confirmed || !mb_check_encoding($reason, 'UTF-8') || mb_strlen($reason, 'UTF-8') < 5
             || mb_strlen($reason, 'UTF-8') > 500 || preg_match('/[[:cntrl:]]/u', $reason)) {
-            throw new DomainException('Confirm deactivation and enter a reason of 5–500 characters.');
+            throw new DomainException(!$confirmed
+                ? 'Select the confirmation checkbox to deactivate this account.'
+                : 'Enter a reason of 5–500 characters on one line.');
         }
         $this->mutate($adminId, $userId, 'STAFF_DEACTIVATED', function (array $staff) use ($userId, $reason): array {
             if ($this->hasOutstandingWork($userId, $staff['role'])) {
-                throw new DomainException('Resolve outstanding operational work before deactivating this account.');
+                $guidance = $staff['role'] === 'COLLECTOR'
+                    ? 'Check assigned collection schedules and draft E-Lots.'
+                    : 'Check unfinished schedules, open campaigns, pending request or risk reviews, and E-Lots pending verification, open for bidding or awarded.';
+                throw new DomainException('Resolve outstanding work before deactivating this account. ' . $guidance);
             }
             $this->query("UPDATE users SET account_status = 'DISABLED' WHERE user_id = ?", [$userId]);
             return ['from' => 'ACTIVE', 'to' => 'DISABLED', 'reason' => $reason];

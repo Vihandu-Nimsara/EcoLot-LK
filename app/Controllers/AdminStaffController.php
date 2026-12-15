@@ -21,6 +21,7 @@ final class AdminStaffController extends Controller
             'currentPage' => 'users',
             'staff' => $staff,
             'error' => Session::pullFlash('staff_account_error'),
+            'deactivationError' => Session::pullFlash('staff_deactivation_error'),
         ]);
     }
 
@@ -33,11 +34,12 @@ final class AdminStaffController extends Controller
             return;
         }
 
+        $operation = $this->postString('operation');
+        $errorKey = $operation === 'deactivate' ? 'staff_deactivation_error' : 'staff_account_error';
         try {
             $target = $this->staffId($id);
             $admin = (int) Auth::id();
             $service = new AdminStaffService();
-            $operation = $this->postString('operation');
             if ($operation === 'edit') {
                 foreach (['full_name', 'email'] as $field) {
                     if (!isset($_POST[$field]) || !is_string($_POST[$field])) {
@@ -55,11 +57,11 @@ final class AdminStaffController extends Controller
             echo 'Staff account unavailable.';
             return;
         } catch (DomainException $error) {
-            Session::flash('staff_account_error', $error->getMessage());
+            Session::flash($errorKey, $error->getMessage());
             $this->redirect('/admin/staff/' . (int) $id);
         } catch (PDOException $error) {
             error_log('Staff account update failed: ' . $error::class);
-            Session::flash('staff_account_error', 'Unable to save this staff account. Please try again.');
+            Session::flash($errorKey, 'Unable to save this staff account. Please try again.');
             $this->redirect('/admin/staff/' . (int) $id);
         }
 
