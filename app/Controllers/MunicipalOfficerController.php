@@ -592,6 +592,27 @@ class MunicipalOfficerController extends Controller
     public function reports(): void
     {
         Auth::requireRole('MUNICIPAL_OFFICER');
-        $this->view('municipal_officer/reports', ['currentPage' => 'reports']);
+        $value = $_GET['campaign'] ?? '';
+        $campaignId = is_string($value) ? $this->positiveInteger($value) : null;
+        if ($value !== '' && $campaignId === null) {
+            http_response_code(400);
+            echo 'Invalid campaign.';
+            return;
+        }
+
+        $model = new OfficerReport();
+        $campaigns = $model->campaigns();
+        if ($campaignId !== null && !isset($campaigns[$campaignId])) {
+            http_response_code(404);
+            echo 'Campaign not found.';
+            return;
+        }
+
+        $this->view('municipal_officer/reports', [
+            'currentPage' => 'reports',
+            'campaigns' => $campaigns,
+            'campaignId' => $campaignId,
+            'report' => $model->summary((int) Auth::id(), $campaignId),
+        ]);
     }
 }

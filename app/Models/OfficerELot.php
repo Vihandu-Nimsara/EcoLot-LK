@@ -9,21 +9,41 @@ final class OfficerELot extends Model
 
     public const LABELS=['PENDING_VERIFICATION'=>'Awaiting Verification','REJECTED'=>'Rejected','OPEN_FOR_BIDDING'=>'Approved for Bidding','AWARDED'=>'Awaiting Handover','COMPLETED'=>'Completed','CANCELLED'=>'Cancelled'];
 
-    private function scope(): string
+    private function scope(?int $campaignId = null): string
     {
+        $campaign = $campaignId === null ? '' : ' AND s.campaign_id = :campaign';
         // Every source schedule must belong to this Officer. Mixed-owner lots fail closed.
         return "l.lot_status <> 'DRAFT' AND EXISTS (
             SELECT 1 FROM e_lot_items ei JOIN collection_record_items ci ON ci.record_item_id=ei.record_item_id
             JOIN collection_records cr ON cr.collection_record_id=ci.collection_record_id
             JOIN schedule_collections sc ON sc.schedule_collection_id=cr.schedule_collection_id
             JOIN area_collection_schedules s ON s.schedule_id=sc.schedule_id
-            WHERE ei.e_lot_id=l.e_lot_id AND s.created_by_officer_user_id=:owner)
+            WHERE ei.e_lot_id=l.e_lot_id AND s.created_by_officer_user_id=:owner$campaign)
             AND NOT EXISTS (
             SELECT 1 FROM e_lot_items ei JOIN collection_record_items ci ON ci.record_item_id=ei.record_item_id
             JOIN collection_records cr ON cr.collection_record_id=ci.collection_record_id
             JOIN schedule_collections sc ON sc.schedule_collection_id=cr.schedule_collection_id
             JOIN area_collection_schedules s ON s.schedule_id=sc.schedule_id
             WHERE ei.e_lot_id=l.e_lot_id AND s.created_by_officer_user_id<>:other_owner)";
+    }
+
+    public function reportRows(int $officer, ?int $campaignId): array
+    {
+        $params = ['owner' => $officer, 'other_owner' => $officer];
+        if ($campaignId !== null) {
+            $params['campaign'] = $campaignId;
+        }
+
+        return $this->query("SELECT l.lot_code AS code, c.category_name AS category, l.lot_status AS status,
+            (SELECT COALESCE(SUM(ci.actual_weight_kg), 0) FROM e_lot_items ei
+                JOIN collection_record_items ci ON ci.record_item_id = ei.record_item_id
+                WHERE ei.e_lot_id = l.e_lot_id) AS weightKg,
+            (SELECT COUNT(*) FROM recycler_bids b WHERE b.e_lot_id = l.e_lot_id) AS bids,
+            (SELECT r.company_name FROM recycler_bids b
+                JOIN authorized_recyclers r ON r.user_id = b.recycler_user_id
+                WHERE b.e_lot_id = l.e_lot_id AND b.bid_status = 'WINNING') AS winner
+            FROM e_lots l JOIN waste_categories c ON c.category_id = l.category_id
+            WHERE " . $this->scope($campaignId) . " ORDER BY l.e_lot_id DESC", $params)->fetchAll();
     }
 
     private function select(): string

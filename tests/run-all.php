@@ -10,6 +10,7 @@ $phpTests = [
     'area-schedules.php',
     'monthly-campaigns.php',
     'officer-dashboard.php',
+    'officer-reporting.php',
     'officer-management.php',
     'officer-management-concurrency.php',
     'flagged-requests.php',
