@@ -396,6 +396,38 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                         Type your address and pick a suggestion, or click the map to place the pin.
                     </p>
 
+
+<div id="manual-coordinates" class="manual-coordinates" hidden>
+    <p>
+        The map is unavailable. You can enter your location coordinates manually.
+    </p>
+
+    <div class="form-group">
+        <label for="manual-latitude">Latitude</label>
+        <input
+            type="number"
+            id="manual-latitude"
+            step="any"
+            placeholder="Example: 6.9271"
+        >
+    </div>
+
+    <div class="form-group">
+        <label for="manual-longitude">Longitude</label>
+        <input
+            type="number"
+            id="manual-longitude"
+            step="any"
+            placeholder="Example: 79.8612"
+        >
+    </div>
+
+    <button type="button" id="use-manual-coordinates" class="map-btn">
+        Confirm Coordinates
+    </button>
+</div>
+
+
                     <input
                         type="hidden"
                         id="latitude"
@@ -523,6 +555,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
 <script
     async
     src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
+    onerror="handleGoogleMapsLoadError()"
 ></script>
 <?php endif; ?>
 </body>

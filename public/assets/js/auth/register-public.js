@@ -20,6 +20,11 @@
     );
     const locateButton = document.getElementById("use-my-location-btn");
 
+    const manualCoordinates = document.getElementById("manual-coordinates");
+    const manualLatInput = document.getElementById("manual-latitude");
+    const manualLngInput = document.getElementById("manual-longitude");
+    const manualConfirmButton = document.getElementById("use-manual-coordinates");
+
     // Colombo, and a rough box around Sri Lanka.
     const DEFAULT_CENTER = { lat: 6.9271, lng: 79.8612 };
     const SRI_LANKA_BOUNDS = { south: 5.85, west: 79.5, north: 9.9, east: 81.95 };
@@ -28,6 +33,7 @@
     let map = null;
     let marker = null;
     let AdvancedMarkerElement = null;
+    let lastValidLocation = null;
 
     function setStatus(message, isError) {
         if (!statusElement) {
@@ -38,12 +44,51 @@
         statusElement.classList.toggle("is-error", Boolean(isError));
     }
 
+    function showMapFallback() {
+    if (manualCoordinates) {
+        manualCoordinates.hidden = false;
+    }
+
+    setStatus(
+        "Google Maps is unavailable. You can enter your coordinates manually.",
+        true
+    );
+}
+
     function insideSriLanka(lat, lng) {
         return (
             lat >= SRI_LANKA_BOUNDS.south && lat <= SRI_LANKA_BOUNDS.north &&
             lng >= SRI_LANKA_BOUNDS.west && lng <= SRI_LANKA_BOUNDS.east
         );
     }
+
+    function useManualCoordinates() {
+    const lat = Number(manualLatInput.value);
+    const lng = Number(manualLngInput.value);
+
+    if (
+        manualLatInput.value.trim() === "" ||
+        manualLngInput.value.trim() === "" ||
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng)
+    ) {
+        setStatus("Please enter valid latitude and longitude values.", true);
+        return;
+    }
+
+    if (!insideSriLanka(lat, lng)) {
+        setStatus(
+            "The selected location must be within Sri Lanka.",
+            true
+        );
+        return;
+    }
+
+    latInput.value = lat.toFixed(7);
+    lngInput.value = lng.toFixed(7);
+
+    setStatus("Coordinates confirmed successfully.", false);
+}
 
     function hasLocation() {
         const lat = parseFloat(latInput.value);
@@ -56,46 +101,76 @@
         return typeof value === "function" ? value() : value;
     }
 
-    function setLocation(lat, lng, zoomIn) {
-        if (!insideSriLanka(lat, lng)) {
-            setStatus("Please choose a location inside Sri Lanka.", true);
-            return;
-        }
+    
+function setLocation(lat, lng, zoomIn) {
+    // Check whether the selected location is inside Sri Lanka
+    if (!insideSriLanka(lat, lng)) {
 
-        latInput.value = lat.toFixed(7);
-        lngInput.value = lng.toFixed(7);
-
-        if (marker === null) {
-            marker = new AdvancedMarkerElement({
-                map: map,
-                position: { lat: lat, lng: lng },
-                gmpDraggable: true,
-                title: "Drag to adjust"
-            });
-
-            marker.addListener("dragend", () => {
-                const position = marker.position;
-
-                setLocation(
-                    readCoordinate(position.lat),
-                    readCoordinate(position.lng),
-                    false
-                );
-            });
-        } else {
-            marker.position = { lat: lat, lng: lng };
-        }
-
-        if (zoomIn) {
-            map.setCenter({ lat: lat, lng: lng });
-            map.setZoom(Math.max(map.getZoom() || 0, 18));
+        // Move the marker back to its last valid location
+        if (marker !== null && lastValidLocation !== null) {
+            marker.position = {
+                lat: lastValidLocation.lat,
+                lng: lastValidLocation.lng
+            };
         }
 
         setStatus(
-            "Location selected. Drag the pin to adjust it if needed.",
-            false
+            "Invalid location! Please choose a location inside Sri Lanka.",
+            true
         );
+
+        return;
     }
+
+    // Save the valid location
+    latInput.value = lat.toFixed(7);
+    lngInput.value = lng.toFixed(7);
+
+    // Remember this as the last valid location
+    lastValidLocation = {
+        lat: lat,
+        lng: lng
+    };
+
+    if (marker === null) {
+        marker = new AdvancedMarkerElement({
+            map: map,
+            position: { lat: lat, lng: lng },
+            gmpDraggable: true,
+            title: "Drag to adjust"
+        });
+
+        marker.addListener("dragend", () => {
+            const position = marker.position;
+
+            setLocation(
+                readCoordinate(position.lat),
+                readCoordinate(position.lng),
+                false
+            );
+        });
+
+    } else {
+        marker.position = { lat: lat, lng: lng };
+    }
+
+    if (zoomIn) {
+        map.setCenter({ lat: lat, lng: lng });
+        map.setZoom(Math.max(map.getZoom() || 0, 18));
+    }
+
+    setStatus(
+        "Location selected. Drag the pin to adjust it if needed.",
+        false
+    );
+}
+
+    if (manualConfirmButton) {
+    manualConfirmButton.addEventListener(
+        "click",
+        useManualCoordinates
+    );
+}
 
     function useCurrentLocation() {
         if (!navigator.geolocation) {
@@ -208,31 +283,26 @@
             if (locateButton) {
                 locateButton.addEventListener("click", useCurrentLocation);
             }
-        } catch (error) {
-            setStatus(
-                "The map could not load. Check your internet connection and API key.",
-                true
-            );
+               } catch (error) {
+            showMapFallback();
         }
     }
-
     // Google calls this when its script has finished loading.
     window.initEcoLotMap = initMap;
 
+    // Called when the Google Maps script cannot download.
+window.handleGoogleMapsLoadError = function () {
+    showMapFallback();
+};
+
     // Google calls this if the API key is rejected.
     window.gm_authFailure = function () {
-        setStatus(
-            "Google Maps key problem. Check the key, billing and enabled APIs.",
-            true
-        );
-    };
+    showMapFallback();
+};
 
     if (mapElement && mapElement.dataset.mapsKeyMissing === "1") {
-        setStatus(
-            "Google Maps key is missing. Add it in config/app.php.",
-            true
-        );
-    }
+    showMapFallback();
+}
 
     /* ---------- Submit handling ---------- */
 

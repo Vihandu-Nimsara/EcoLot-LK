@@ -8,10 +8,8 @@ return [
 
     'base_path' => getenv('APP_BASE_PATH') !== false ? getenv('APP_BASE_PATH') : '/EcoLot-LK/public',
 
-        // Google Maps key for the registration map. Set the GOOGLE_MAPS_API_KEY
-    // environment variable, or replace the placeholder below. Never commit
-    // a real key to Git.
-    'google_maps_api_key' => getenv('GOOGLE_MAPS_API_KEY') ?: 'AIzaSyC6ftf5Q_of-6h9ItalMvNYZ7dArLaS-b0',
+    // Google Maps API key from environment variable
+    'google_maps_api_key' => getenv('GOOGLE_MAPS_API_KEY') ?: '',
 
     'roles' => [
         'admin' => [
