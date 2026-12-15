@@ -4,53 +4,44 @@ $scheduleId = $schedule['schedule_id'];
 $first = $schedule;
 $rows = $requests;
 
-/*
- * ROUTE MAP FEATURE
- * Builds a Google Maps "Directions" link for one pickup address.
- * - No API key needed (uses the public Google Maps URLs API).
- * - `origin` is left empty on purpose: Google Maps then lets the collector
- *   pick the start location (defaults to "Your location" / GPS, or they can
- *   type any start point). The destination is filled in automatically.
- * - On a phone this opens the Google Maps app; pressing "Start" begins navigation.
- */
-$mapAddress = static function (array $request): string {
-    $parts = array_filter([
-        trim((string) ($request['pickup_address'] ?? '')),
-        trim((string) ($request['area_name'] ?? '')),
-        'Sri Lanka',
-    ], static fn ($part) => $part !== '');
-
-    return implode(', ', array_unique($parts));
-};
-
-$routeUrl = static function (array $request) use ($mapAddress): string {
-    return 'https://www.google.com/maps/dir/?' . http_build_query([
+$routeUrl = static function (array $addresses): string {
+    $query = [
         'api' => 1,
-        'destination' => $mapAddress($request),
+        'destination' => array_pop($addresses),
         'travelmode' => 'driving',
-    ]);
+    ];
+    if ($addresses !== []) {
+        $query['waypoints'] = implode('|', $addresses);
+    }
+    return 'https://www.google.com/maps/dir/?' . http_build_query($query);
 };
 
-/*
- * Optional: a single route through ALL active pickups of the day.
- * The last address becomes the destination, the others become waypoints.
- * Google Maps URLs allow max 9 waypoints (10 stops total).
- */
-$activeStops = array_values(array_filter(
-    $rows,
-    static fn ($r) => !in_array($r['request_status'] ?? '', ['CANCELLED', 'REJECTED'], true)
-        && empty($r['collection_record_id'])
-));
-$fullRouteUrl = null;
-if ($activeStops) {
-    $stops = array_map($mapAddress, array_slice($activeStops, 0, 10));
-    $destination = array_pop($stops);
-    $query = ['api' => 1, 'destination' => $destination, 'travelmode' => 'driving'];
-    if ($stops) {
-        $query['waypoints'] = implode('|', $stops);
+$pickupAddresses = [];
+foreach ($rows as $request) {
+    $address = trim((string) ($request['pickup_address'] ?? ''));
+    if ($address === '' || !empty($request['collection_record_id']) || !CollectionRecord::editable($request)) {
+        continue;
     }
-    $fullRouteUrl = 'https://www.google.com/maps/dir/?' . http_build_query($query);
+
+    $area = trim((string) ($request['area_name'] ?? ''));
+    $parts = array_filter([$address, $area, 'Sri Lanka'], static fn ($part) => $part !== '');
+    $pickupAddresses[$request['request_id']] = implode(', ', array_unique($parts));
 }
+
+// Mobile browsers support three waypoints plus the destination.
+$routeStops = array_slice(array_values($pickupAddresses), 0, 4);
+$scheduleRouteUrl = '';
+while ($routeStops !== []) {
+    $candidate = $routeUrl($routeStops);
+    if (strlen($candidate) <= 2048) {
+        $scheduleRouteUrl = $candidate;
+        break;
+    }
+    array_pop($routeStops);
+}
+$routeLabel = count($routeStops) < count($pickupAddresses)
+    ? sprintf('View first %d of %d stops', count($routeStops), count($pickupAddresses))
+    : 'View Pickup Route';
 ?>
 <section class="collector-workspace">
     <header class="collector-page-heading"><div><span class="collector-eyebrow">Collection workspace</span><h1>Schedule Workspace</h1>
@@ -61,9 +52,8 @@ if ($activeStops) {
     <section class="collector-table-card">
         <div class="collector-section-header"><div><h2>Schedule #<?= $escape($scheduleId) ?> · <?= $escape($first['area_name']) ?></h2>
             <p><?= $escape($first['collection_date']) ?> · <?= $escape(CollectionRecord::label($first['schedule_status'])) ?></p><p>Vehicle: <?= $escape(trim(($schedule['vehicle_number'] ?? 'Not assigned') . ' ' . ($schedule['vehicle_type'] ?? ''))) ?></p><p>Collection progress: <?= $escape($schedule['processed_count']) ?> / <?= $escape($schedule['request_count']) ?> active requests recorded</p></div>
-            <?php if ($fullRouteUrl): ?>
-            <!-- ROUTE MAP FEATURE: whole-day route through every pickup not yet recorded -->
-            <a class="collector-primary-button collector-route-button" href="<?= $escape($fullRouteUrl) ?>" target="_blank" rel="noopener noreferrer">View Full Day Route</a>
+            <?php if ($scheduleRouteUrl !== ''): ?>
+            <a class="collector-primary-button" href="<?= $escape($scheduleRouteUrl) ?>" target="_blank" rel="noopener noreferrer"><?= $escape($routeLabel) ?></a>
             <?php endif; ?>
         </div>
     </section>
@@ -82,9 +72,11 @@ if ($activeStops) {
         <?php foreach ($rows as $request): $recordId = $request['collection_record_id']; $url = $basePath . ($recordId ? '/collector/collection-records/' . $recordId : '/collector/requests/' . $request['request_id']); ?>
         <tr><td>#<?= $escape($request['request_id']) ?></td><td><?= $escape($request['full_name']) ?><br><?= $escape($request['pickup_address']) ?></td>
             <td><?= $escape($request['item_count']) ?></td><td><span class="collector-status collector-status--<?= $escape(strtolower(str_replace(['_', ' '], '-', CollectionRecord::status($request) ?? 'not-recorded'))) ?>"><?= $escape(CollectionRecord::label(CollectionRecord::status($request))) ?></span></td><td><div class="collector-row-actions">
-                <?php if (trim((string) ($request['pickup_address'] ?? '')) !== ''): ?>
-                <!-- ROUTE MAP FEATURE: opens Google Maps directions to this pickup address -->
-                <a class="collector-secondary-button collector-route-button" href="<?= $escape($routeUrl($request)) ?>" target="_blank" rel="noopener noreferrer" aria-label="View route to request #<?= $escape($request['request_id']) ?> in Google Maps">View Route</a>
+                <?php
+                $pickupAddress = $pickupAddresses[$request['request_id']] ?? null;
+                $pickupRouteUrl = $pickupAddress === null ? '' : $routeUrl([$pickupAddress]);
+                if ($pickupRouteUrl !== '' && strlen($pickupRouteUrl) <= 2048): ?>
+                <a class="collector-secondary-button" href="<?= $escape($pickupRouteUrl) ?>" target="_blank" rel="noopener noreferrer" aria-label="View route to request #<?= $escape($request['request_id']) ?> in Google Maps">View Route</a>
                 <?php endif; ?>
                 <?php if (!$recordId && !CollectionRecord::editable($request) && in_array($request['risk_review_status'], ['PENDING', 'REJECTED'], true)): ?><span><?= $request['risk_review_status'] === 'PENDING' ? 'Awaiting Officer Review' : 'Officer Review Rejected' ?></span><?php else: ?>
                 <a class="collector-secondary-button" href="<?= $escape($url) ?>"><?= $recordId ? 'View' : (CollectionRecord::editable($request) ? 'Record Collection' : 'View Request') ?></a><?php endif; ?>
