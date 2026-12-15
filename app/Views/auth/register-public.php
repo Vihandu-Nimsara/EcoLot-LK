@@ -362,17 +362,15 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
 
                 <div class="form-group map-group">
                     <p>Confirm your location</p>
-                    <?php if ($googleMapsKey !== ''): ?>
-                        <div id="map-controls">
-                            <div id="place-autocomplete-container" class="place-autocomplete-container"></div>
-                            <div class="map-actions">
-                                <button type="button" id="use-my-location-btn" class="map-btn map-btn-secondary" disabled>
-                                    Use my current location
-                                </button>
-                            </div>
-                            <div id="location-map" class="location-map" aria-label="Map for selecting your exact location"></div>
+                    <div id="map-controls">
+                        <div id="place-autocomplete-container" class="place-autocomplete-container"></div>
+                        <div class="map-actions">
+                            <button type="button" id="use-my-location-btn" class="map-btn map-btn-secondary" disabled>
+                                Use my current location
+                            </button>
                         </div>
-                    <?php endif; ?>
+                        <div id="location-map" class="location-map" aria-label="Map for selecting your exact location"></div>
+                    </div>
 
                     <div id="manual-coordinates">
                         <p>Enter your location coordinates below.</p>
@@ -488,7 +486,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
 
 <script
     src="<?= htmlspecialchars(
-        $basePath . '/assets/js/auth/register-public.js',
+        $basePath . '/assets/js/auth/register-public.js?v=2',
         ENT_QUOTES,
         'UTF-8'
     ) ?>"
@@ -499,6 +497,8 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
     onerror="handleGoogleMapsLoadError()"
     src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
 ></script>
+<?php else: ?>
+<script>handleGoogleMapsLoadError()</script>
 <?php endif; ?>
 </body>
 </html>
