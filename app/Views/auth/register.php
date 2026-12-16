@@ -30,25 +30,18 @@
                     <span class="choice-description">Register your company to participate in EcoLot recycling workflows.</span>
                     <span class="choice-action">Continue as a company <span aria-hidden="true">→</span></span>
                 </a>
+
+                <a class="registration-choice" href="<?= htmlspecialchars($basePath . '/register/staff', ENT_QUOTES, 'UTF-8') ?>">
+                    <span class="choice-title">Municipal Officer or Collector</span>
+                    <span class="choice-description">Apply for a staff account. Your application requires administrator verification and approval.</span>
+                    <span class="choice-action">Apply for a staff account <span aria-hidden="true">→</span></span>
+                </a>
             </div>
 
-            <p class="login-text">I have an account already, <a href="<?= htmlspecialchars($basePath . '/login', ENT_QUOTES, 'UTF-8') ?>">login</a></p>
+            <p class="login-text">Already have an account? <a href="<?= htmlspecialchars($basePath . '/login', ENT_QUOTES, 'UTF-8') ?>">Sign In</a></p>
         </div>
 
-        <div class="leaf-artwork" aria-hidden="true">
-            <img src="<?= htmlspecialchars($basePath . '/assets/images/registration-leaf.svg', ENT_QUOTES, 'UTF-8') ?>" alt="" class="registration-leaf-image" draggable="false">
-        </div>
-
-        <aside class="registration-brand-panel">
-            <div class="brand-content">
-                <div class="brand-logo-row">
-                    <img src="<?= htmlspecialchars($basePath . '/assets/images/ecolot-logo.png', ENT_QUOTES, 'UTF-8') ?>" alt="EcoLot LK" class="brand-logo">
-                    <!-- <span class="brand-name">EcoLotLK</span> -->
-                </div>
-                <h2>Welcome To<br><span class="brand-name">EcoLotLK</span></h2>
-                <p>Be a part of EcoLot LK! Create your account to start your journey with us...</p>
-            </div>
-        </aside>
+        <?php require __DIR__ . '/brand-panel.php'; ?>
     </section>
 </main>
 </body>

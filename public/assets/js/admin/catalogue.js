@@ -41,6 +41,9 @@ document.querySelectorAll('[data-catalogue-item-form]').forEach((form) => {
         if (location.hash !== hash) history[replace ? 'replaceState' : 'pushState'](null, '', hash);
     }
     const modalSupported = typeof dialog.showModal === 'function';
+    const editId = new URLSearchParams(location.search).get('edit_item');
+    const editLink = Array.from(root.querySelectorAll('[data-edit-item]'))
+        .find(link => link.dataset.editItem === editId);
     let opener = null;
     if (modalSupported) {
         dialog.removeAttribute('open');
@@ -48,9 +51,12 @@ document.querySelectorAll('[data-catalogue-item-form]').forEach((form) => {
     }
     function openForm(trigger) {
         if (!modalSupported) return;
-        opener = trigger || root.querySelector('[data-catalogue-add]');
+        opener = trigger || editLink || root.querySelector('[data-catalogue-add]');
         activate('items');
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+            dialog.showModal();
+            dialog.scrollTop = 0;
+        }
     }
     function closeForm() {
         setHash('#items', true);
@@ -86,14 +92,21 @@ document.querySelectorAll('[data-catalogue-item-form]').forEach((form) => {
         root.querySelector('[data-catalogue-add]')?.addEventListener('click', event => {
             // The edit form is server-rendered; reload to obtain a fresh create form.
             if (dialog.dataset.editing === '1') return;
-            event.preventDefault(); setHash('#item-form'); openForm(event.currentTarget);
+            event.preventDefault();
+            setHash('#item-form');
+            if (dialog.dataset.failed === '1') {
+                // A cancelled validation response still contains the old field defaults.
+                location.reload();
+                return;
+            }
+            openForm(event.currentTarget);
         });
         dialog.querySelectorAll('[data-catalogue-close]').forEach(link => link.addEventListener('click', event => {
             event.preventDefault(); closeForm();
         }));
         dialog.addEventListener('cancel', event => { event.preventDefault(); closeForm(); });
         dialog.addEventListener('close', () => {
-            if (!panels.items.hidden && opener && opener.isConnected) opener.focus({preventScroll: true});
+            if (!panels.items.hidden && opener && opener.isConnected) opener.focus();
             opener = null;
         });
     }
@@ -112,7 +125,9 @@ document.querySelectorAll('[data-catalogue-item-form]').forEach((form) => {
     const next = root.querySelector('[data-page-next]');
     const numbers = root.querySelector('[data-page-numbers]');
     if (!form || !pagination) return;
-    let page = 1;
+    // Editing loads a new page. Reveal the original row before returning focus.
+    const editIndex = editLink ? rows.findIndex(row => row.contains(editLink)) : -1;
+    let page = editIndex < 0 ? 1 : 1 + Math.floor(editIndex / (Number(pageSize.value) || 10));
     function render(focusPage = false) {
         const query = form.elements.search.value.trim().toLowerCase();
         const selects = Array.from(form.querySelectorAll('select[name]'));

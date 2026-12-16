@@ -33,11 +33,10 @@ $maskedMobile = htmlspecialchars(
                     <li>Authorized Activities — Pending</li>
                 </ol>
                 <p>You cannot use recycler bidding or processing functions until the application is approved.</p>
-                <a class="create-profile-btn" href="<?= htmlspecialchars($basePath . '/login', ENT_QUOTES, 'UTF-8') ?>">Back to Login</a>
+                <a class="create-profile-btn" href="<?= htmlspecialchars($basePath . '/login', ENT_QUOTES, 'UTF-8') ?>">Back to Sign In</a>
             </section>
         </div>
-        <div class="leaf-artwork" aria-hidden="true"><img src="<?= htmlspecialchars($basePath . '/assets/images/registration-leaf.svg', ENT_QUOTES, 'UTF-8') ?>" alt="" class="registration-leaf-image" draggable="false"></div>
-        <aside class="registration-brand-panel"><div class="brand-content"><div class="brand-logo-row"><img src="<?= htmlspecialchars($basePath . '/assets/images/ecolot-logo.png', ENT_QUOTES, 'UTF-8') ?>" alt="EcoLot LK" class="brand-logo"></div><h2>Welcome To<br><span class="brand-name">EcoLotLK</span></h2><p>Thank you for helping build a responsible E-Waste network.</p></div></aside>
+        <?php require __DIR__ . '/brand-panel.php'; ?>
     </section>
 </main>
 </body>

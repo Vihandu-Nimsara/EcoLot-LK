@@ -11,6 +11,8 @@ $selectedCategoryId = (int)($selectedCategory['category_id'] ?? 0);
 $item = $editItem ?? null;
 $activeCategories = array_values(array_filter($categories, static fn ($c) => $c['category_status'] === 'ACTIVE' && AdminCatalogueService::fixedName($c['category_name'])));
 $excludedItem = $item && AdminCatalogueService::excludedCategory($item);
+$old = $failure && isset($itemInput) && $itemInput['id'] === ($item ? (int)$item['waste_item_id'] : null)
+    ? $itemInput['values'] : [];
 $nameLocked = $item && !empty($item['name_locked']);
 ?>
 <section class="category-items-page">
@@ -58,18 +60,18 @@ $nameLocked = $item && !empty($item['name_locked']);
                     <input type="hidden" name="category_id" value="<?= $e($item['category_id']) ?>">
                     <p class="catalogue-hint">Existing items stay in their original category to preserve linked records.</p>
                 <?php else: ?>
-                    <label>Category<select name="category_id" required><option value="">Select category</option><?php foreach ($activeCategories as $c): ?><option value="<?= $e($c['category_id']) ?>" data-excluded="<?= AdminCatalogueService::excludedCategory($c) ? '1' : '0' ?>"><?= $e($c['category_name']) ?></option><?php endforeach; ?></select></label>
+                    <label>Category<select name="category_id" required><option value="">Select category</option><?php foreach ($activeCategories as $c): ?><option value="<?= $e($c['category_id']) ?>" <?= ($old['category_id'] ?? '') === (string)$c['category_id'] ? 'selected' : '' ?> data-excluded="<?= AdminCatalogueService::excludedCategory($c) ? '1' : '0' ?>"><?= $e($c['category_name']) ?></option><?php endforeach; ?></select></label>
                 <?php endif; ?>
-                <label>Item name<input name="item_name" maxlength="160" required value="<?= $e($item['item_name'] ?? '') ?>" <?= $nameLocked ? 'readonly' : '' ?>></label>
+                <label>Item name<input name="item_name" maxlength="160" required value="<?= $e($nameLocked ? $item['item_name'] : ($old['item_name'] ?? $item['item_name'] ?? '')) ?>" <?= $nameLocked ? 'readonly' : '' ?>></label>
                 <p class="catalogue-hint"><?= $nameLocked ? 'Name locked: linked to pickup records or risk rules.' : 'Use a distinct name; edit only to correct the same item type.' ?></p>
                 <div class="catalogue-form-grid">
                     <?php if ($excludedItem): ?>
                     <label>Collection policy<input value="Do Not Collect" readonly></label><input type="hidden" name="collection_status" value="DO_NOT_COLLECT">
                     <?php else: ?>
-                    <label>Collection policy<select name="collection_status" required><option value="">Select collection policy</option><?php $options(['ACCEPTED','REVIEW_REQUIRED','DO_NOT_COLLECT'], $item['collection_status'] ?? ''); ?></select></label>
+                    <label>Collection policy<select name="collection_status" required><option value="">Select collection policy</option><?php $options(['ACCEPTED','REVIEW_REQUIRED','DO_NOT_COLLECT'], $old['collection_status'] ?? $item['collection_status'] ?? ''); ?></select></label>
                     <?php endif; ?>
-                    <label>Default risk<select name="default_risk_level" required><option value="">Select default risk</option><?php $options(['LOW','MEDIUM','HIGH'], $item['default_risk_level'] ?? ''); ?></select></label>
-                    <label>Item status<select name="item_status"><?php $options(['ACTIVE','INACTIVE'], $item['item_status'] ?? 'INACTIVE'); ?></select></label>
+                    <label>Default risk<select name="default_risk_level" required><option value="">Select default risk</option><?php $options(['LOW','MEDIUM','HIGH'], $old['default_risk_level'] ?? $item['default_risk_level'] ?? ''); ?></select></label>
+                    <label>Item status<select name="item_status"><?php $options(['ACTIVE','INACTIVE'], $old['item_status'] ?? $item['item_status'] ?? 'INACTIVE'); ?></select></label>
                 </div>
                 <div class="catalogue-guidance"><strong>Collection guidance</strong><ul><li>Choose policy and risk using approved collection guidance.</li><li>Excluded category items must be Do Not Collect.</li><li>New items start inactive unless you choose Active. Inactive and Do Not Collect items cannot be selected for new pickups.</li><li>Active condition-specific risk rules take precedence over default risk. Existing requests are not automatically cancelled.</li></ul></div>
                 <div class="catalogue-actions"><a class="header-action-btn" data-catalogue-close href="<?= $e($path . '#items') ?>">Cancel</a><button class="primary-action-btn" type="submit"><?= $item ? 'Save Item' : 'Create Item' ?></button></div>
@@ -96,7 +98,7 @@ $nameLocked = $item && !empty($item['name_locked']);
                 <tr data-item-row data-search="<?= $e($i['item_name'] . ' ' . $i['category_name']) ?>" data-category="<?= $e($i['category_id']) ?>" data-status="<?= $e($i['item_status']) ?>" data-policy="<?= $e($i['collection_status']) ?>" data-risk="<?= $e($i['default_risk_level']) ?>">
                     <td data-label="ID">#<?= $e($i['waste_item_id']) ?></td><td data-label="Category"><?= $e($i['category_name']) ?><?php if ($i['category_status'] !== 'ACTIVE'): ?><small class="catalogue-hint">Category inactive</small><?php endif; ?></td><td data-label="Item"><?= $e($i['item_name']) ?></td>
                     <td data-label="Collection Policy"><span class="status-badge <?= $policyClass ?>"><?= $e($label($i['collection_status'])) ?></span></td><td data-label="Default Risk"><span class="risk-badge risk-<?= $e(strtolower($i['default_risk_level'])) ?>"><?= $e($label($i['default_risk_level'])) ?></span></td>
-                    <td data-label="Item status"><span class="status-badge <?= $i['item_status'] === 'ACTIVE' ? 'status-active' : 'catalogue-inactive' ?>"><?= $e($label($i['item_status'])) ?></span></td><td data-label="Action"><a class="table-action-btn" href="<?= $e($path . '?edit_item=' . $i['waste_item_id'] . '#item-form') ?>">Edit</a></td>
+                    <td data-label="Item status"><span class="status-badge <?= $i['item_status'] === 'ACTIVE' ? 'status-active' : 'catalogue-inactive' ?>"><?= $e($label($i['item_status'])) ?></span></td><td data-label="Action"><a class="table-action-btn" data-edit-item="<?= $e($i['waste_item_id']) ?>" href="<?= $e($path . '?edit_item=' . $i['waste_item_id'] . '#item-form') ?>">Edit</a></td>
                 </tr>
             <?php endforeach; ?></tbody>
         </table></div>

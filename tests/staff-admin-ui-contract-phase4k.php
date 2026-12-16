@@ -51,10 +51,16 @@ $previous=[];
 foreach ($keys as $key) { $previous[$key]=getenv($key); putenv($key); }
 try {
     $login=phaseKUiRenderLogin();
-    phaseKUiAssert(substr_count($login, 'href="/EcoLot-LK/public/register/staff"') === 2
-        && str_contains($login, 'Enter one-time activation code')
-        && !str_contains($login, 'forms.gle') && !str_contains($login, 'docs.google.com/forms'),
-        'Both login entry points use native Staff intake and preserve activation');
+    $basePath = '/EcoLot-LK/public';
+    ob_start();
+    require $root . '/app/Views/auth/register.php';
+    $selector = (string) ob_get_clean();
+    phaseKUiAssert(str_contains($login, 'href="/EcoLot-LK/public/register"')
+        && !str_contains($login, '/register/staff')
+        && str_contains($login, 'href="/EcoLot-LK/public/staff/activate"')
+        && substr_count($selector, 'href="/EcoLot-LK/public/register/staff"') === 1
+        && !str_contains($selector, 'forms.gle') && !str_contains($selector, 'docs.google.com/forms'),
+        'Sign In links to activation and the shared selector with one native Staff application link');
     phaseKUiAssert(str_contains(phaseKUiRenderRequest('PENDING', false), 'Imported application</dd>')
         && str_contains(phaseKUiRenderRequest('PENDING', false, null, 'NATIVE_WEB'), 'Online application</dd>'),
         'Request details distinguish native and historical sources');

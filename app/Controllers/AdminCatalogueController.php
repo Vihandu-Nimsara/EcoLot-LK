@@ -22,6 +22,7 @@ final class AdminCatalogueController extends Controller
         $this->view('admin/categories-items', [
             'currentPage' => 'categories-items', 'categories' => $categories, 'items' => $items,
             'unavailable' => $unavailable, 'notice' => Session::pullFlash('catalogue_notice'),
+            'itemInput' => Session::pullFlash('catalogue_input'),
             'failure' => Session::pullFlash('catalogue_error'), 'csrfToken' => Csrf::token(),
             'selectedCategory' => $this->selected($categories, 'category_id', $_GET['category'] ?? null),
             'editItem' => $this->selected($items, 'waste_item_id', $_GET['edit_item'] ?? null),
@@ -60,6 +61,14 @@ final class AdminCatalogueController extends Controller
             error_log('Catalogue write failed: ' . $error::class);
             Session::flash('catalogue_error', 'Unable to save the record. Please try again.');
         }
+        // Keep only editable presentation values for this form's redirect.
+        $values = [];
+        foreach (['category_id', 'item_name', 'collection_status', 'default_risk_level', 'item_status'] as $field) {
+            if (is_string($_POST[$field] ?? null)) {
+                $values[$field] = substr($_POST[$field], 0, 640);
+            }
+        }
+        Session::flash('catalogue_input', ['id' => $id, 'values' => $values]);
         $query = $id === null ? '' : '?edit_item=' . $id;
         $this->redirect(self::PATH . $query . '#item-form');
     }

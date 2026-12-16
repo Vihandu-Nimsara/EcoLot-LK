@@ -20,14 +20,13 @@ $fields = [
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= $e($basePath . '/assets/css/auth/register-shared.css') ?>">
-    <link rel="stylesheet" href="<?= $e($basePath . '/assets/css/auth/register-public.css') ?>">
 </head>
 <body>
 <main class="registration-page public-registration-page">
     <section class="registration-card" aria-labelledby="staff-application-title">
         <div class="registration-form-panel">
             <header class="registration-heading">
-                <a class="back-link" href="<?= $e($basePath . '/login') ?>">← Back to Sign In</a>
+                <a class="back-link" href="<?= htmlspecialchars($basePath . '/register', ENT_QUOTES, 'UTF-8') ?>"><span aria-hidden="true">←</span> Back</a>
                 <h1 id="staff-application-title"><?= $received ? 'Application received' : 'Staff Account Application' ?></h1>
             </header>
 
@@ -68,19 +67,10 @@ $fields = [
                     </div>
                 </form>
             <?php endif; ?>
+            <p class="login-text">Already have an account? <a href="<?= htmlspecialchars($basePath . '/login', ENT_QUOTES, 'UTF-8') ?>">Sign In</a></p>
         </div>
 
-        <div class="leaf-artwork" aria-hidden="true">
-            <img src="<?= $e($basePath . '/assets/images/registration-leaf.svg') ?>" alt="" class="registration-leaf-image" draggable="false">
-        </div>
-        <aside class="registration-brand-panel">
-            <div class="brand-content">
-                <div class="brand-logo-row">
-                    <img src="<?= $e($basePath . '/assets/images/ecolot-logo.png') ?>" alt="EcoLot LK" class="brand-logo">
-                </div>
-                <h2>Welcome To<br><span class="brand-name">EcoLotLK</span></h2>
-            </div>
-        </aside>
+        <?php require __DIR__ . '/brand-panel.php'; ?>
     </section>
 </main>
 </body>

@@ -1,6 +1,6 @@
 
 <?php
-$recyclerIcon = require __DIR__ . '/layouts/icon.php';
+
 $escape = static fn ($value): string =>
     htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 
@@ -95,28 +95,28 @@ if ($awaitingCount > 0) {
                 $eligibleCount,
                 'eligible-e-lots',
                 'eligible_e-lot',
-                'lots'
+                '♻️'
             ],
             [
                 'Submitted Bids',
                 $submittedCount,
                 'my-bids',
                 'bids',
-                'bid'
+                '⚒️'
             ],
             [
                 'Awarded E-Lots',
                 $awardedCount,
                 'awarded-e-lots',
                 'awarded',
-                'award'
+                '🏆'
             ],
             [
                 'Awaiting Handover',
                 $awaitingCount,
                 'awarded-e-lots',
                 'awaiting',
-                'handover'
+                '🚚'
             ]
         ] as [$label, $count, $path, $iconClass, $icon]): ?>
 
@@ -128,7 +128,7 @@ if ($awaitingCount > 0) {
                     class="stat-icon <?= $escape($iconClass) ?>"
                     aria-hidden="true"
                 >
-                    <?= $recyclerIcon($icon) ?>
+                    <?= $escape($icon) ?>
                 </div>
 
                 <div class="stat-info">

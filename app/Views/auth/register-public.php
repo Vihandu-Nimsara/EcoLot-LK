@@ -40,14 +40,6 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
         ) ?>"
     >
 
-    <link
-        rel="stylesheet"
-        href="<?= htmlspecialchars(
-            $basePath . '/assets/css/auth/register-public.css',
-            ENT_QUOTES,
-            'UTF-8'
-        ) ?>"
-    >
 </head>
 
 <body>
@@ -55,16 +47,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
     <section class="registration-card">
         <div class="registration-form-panel">
             <header class="registration-heading">
-                <a
-                    class="back-link"
-                    href="<?= htmlspecialchars(
-                        $basePath . '/register',
-                        ENT_QUOTES,
-                        'UTF-8'
-                    ) ?>"
-                >
-                    ← Choose account type
-                </a>
+                <a class="back-link" href="<?= htmlspecialchars($basePath . '/register', ENT_QUOTES, 'UTF-8') ?>"><span aria-hidden="true">←</span> Back</a>
 
                 <h1>Create Your Profile</h1>
             </header>
@@ -361,75 +344,12 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                         Create Profile
                     </button>
 
-                    <p class="workflow-link">
-                        Registering a recycling company?
-
-                        <a
-                            href="<?= htmlspecialchars(
-                                $basePath . '/register/recycler',
-                                ENT_QUOTES,
-                                'UTF-8'
-                            ) ?>"
-                        >
-                            Register here
-                        </a>
-                    </p>
-
-                    <p class="login-text">
-                        I already have an account,
-
-                        <a
-                            href="<?= htmlspecialchars(
-                                $basePath . '/login',
-                                ENT_QUOTES,
-                                'UTF-8'
-                            ) ?>"
-                        >
-                            log in
-                        </a>
-                    </p>
+                    <p class="login-text">Already have an account? <a href="<?= htmlspecialchars($basePath . '/login', ENT_QUOTES, 'UTF-8') ?>">Sign In</a></p>
                 </div>
             </form>
         </div>
 
-        <div class="leaf-artwork" aria-hidden="true">
-            <img
-                src="<?= htmlspecialchars(
-                    $basePath . '/assets/images/registration-leaf.svg',
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>"
-                alt=""
-                class="registration-leaf-image"
-                draggable="false"
-            >
-        </div>
-
-        <aside class="registration-brand-panel">
-            <div class="brand-content">
-                <div class="brand-logo-row">
-                    <img
-                        src="<?= htmlspecialchars(
-                            $basePath . '/assets/images/ecolot-logo.png',
-                            ENT_QUOTES,
-                            'UTF-8'
-                        ) ?>"
-                        alt="EcoLot LK"
-                        class="brand-logo"
-                    >
-                </div>
-
-                <h2>
-                    Welcome To<br>
-                    <span class="brand-name">EcoLotLK</span>
-                </h2>
-
-                <p>
-                    Be a part of EcoLot LK! Create your account
-                    to start your journey with us...
-                </p>
-            </div>
-        </aside>
+        <?php require __DIR__ . '/brand-panel.php'; ?>
     </section>
 </main>
 

@@ -11,17 +11,11 @@
     <link rel="stylesheet" href="<?= htmlspecialchars($basePath . '/assets/css/auth/login.css', ENT_QUOTES, 'UTF-8') ?>">
 </head>
 <body>
-<main class="auth-page">
-    <section class="login-card" aria-labelledby="login-title">
-        <div class="login-form-panel">
-            <div class="mobile-brand">
-                <img
-                    src="<?= htmlspecialchars($basePath . '/assets/images/ecolot-logo.png', ENT_QUOTES, 'UTF-8') ?>"
-                    alt="EcoLot LK"
-                >
-            </div>
-
-            <header class="login-heading">
+<main class="registration-page">
+    <section class="registration-card" aria-labelledby="login-title">
+        <div class="registration-form-panel">
+            <header class="registration-heading">
+                <a class="back-link" href="<?= htmlspecialchars($basePath . '/', ENT_QUOTES, 'UTF-8') ?>"><span aria-hidden="true">←</span> Back to Home</a>
                 <h1 id="login-title">Sign In</h1>
             </header>
 
@@ -102,85 +96,15 @@
                     <span>Remember me</span>
                 </label>
 
-                <button class="sign-in-button" type="submit">Sign In</button>
+                <button class="create-profile-btn sign-in-button" type="submit">Sign In</button>
             </form>
 
-            <p class="create-account-prompt">
-                Don't have an account?
-                <button type="button" data-account-chooser-open>Create an account</button>
-            </p>
-            <p class="staff-activation-link">Already approved as staff? <a href="<?= htmlspecialchars($basePath . '/staff/activate', ENT_QUOTES, 'UTF-8') ?>">Enter one-time activation code</a></p>
-            <p class="staff-application-link">Municipal Officer or Collector?
-                <a href="<?= htmlspecialchars($basePath . '/register/staff', ENT_QUOTES, 'UTF-8') ?>">Apply for a Staff account</a>
-            </p>
+            <p class="login-text">Don't have an account? <a href="<?= htmlspecialchars($basePath . '/register', ENT_QUOTES, 'UTF-8') ?>">Create an account</a></p>
+            <p class="login-text">Already approved as staff? <a href="<?= htmlspecialchars($basePath . '/staff/activate', ENT_QUOTES, 'UTF-8') ?>">Activate your account</a></p>
         </div>
-
-        <div class="login-leaf-artwork" aria-hidden="true">
-            <img
-                class="login-leaf-image"
-                src="<?= htmlspecialchars($basePath . '/assets/images/registration-leaf.svg', ENT_QUOTES, 'UTF-8') ?>"
-                alt=""
-                draggable="false"
-            >
-        </div>
-
-        <aside class="login-brand-panel">
-            <div class="brand-content">
-                <img
-                    class="brand-logo"
-                    src="<?= htmlspecialchars($basePath . '/assets/images/ecolot-logo.png', ENT_QUOTES, 'UTF-8') ?>"
-                    alt="EcoLot LK"
-                >
-                <h2>Welcome Back</h2>
-                <p>Sign in to your EcoLot LK account to continue.</p>
-            </div>
-        </aside>
+        <?php require __DIR__ . '/brand-panel.php'; ?>
     </section>
 </main>
-
-<div class="account-dialog-backdrop" data-account-dialog hidden>
-    <section
-        class="account-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="account-dialog-title"
-        aria-describedby="account-dialog-description"
-    >
-        <button class="dialog-close" type="button" aria-label="Close account chooser" data-account-dialog-close>
-            <span aria-hidden="true">&times;</span>
-        </button>
-
-        <header class="dialog-heading">
-            <h2 id="account-dialog-title">Create an Account</h2>
-            <p id="account-dialog-description">Choose the type of account you want to create.</p>
-        </header>
-
-        <div class="account-options">
-            <article class="account-option">
-                <div>
-                    <h3>Public User</h3>
-                    <p>For residents using EcoLot LK e-waste collection services.</p>
-                </div>
-                <a href="<?= htmlspecialchars($basePath . '/register/public', ENT_QUOTES, 'UTF-8') ?>">Continue</a>
-            </article>
-
-            <article class="account-option">
-                <div>
-                    <h3>Authorized Recycler</h3>
-                    <p>For licensed e-waste recyclers applying to use EcoLot LK.</p>
-                </div>
-                <a href="<?= htmlspecialchars($basePath . '/register/recycler', ENT_QUOTES, 'UTF-8') ?>">Continue</a>
-            </article>
-            <article class="account-option">
-                <div>
-                    <h3>Municipal Officer / Collector</h3>
-                    <p>An Administrator independently verifies your appointment before approving Staff access.</p>
-                </div>
-                <a href="<?= htmlspecialchars($basePath . '/register/staff', ENT_QUOTES, 'UTF-8') ?>">Apply</a>
-            </article>
-        </div>
-    </section>
-</div>
 
 <script src="<?= htmlspecialchars($basePath . '/assets/js/auth/login.js', ENT_QUOTES, 'UTF-8') ?>"></script>
 </body>
