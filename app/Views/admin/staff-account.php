@@ -2,13 +2,14 @@
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 $action = $escape($basePath . '/admin/staff/' . (int) $staff['user_id']);
 $token = $escape(Csrf::token());
+$awaitingActivation = AdminUserDirectory::awaitingActivation($staff);
 $canChange = $staff['account_status'] === 'ACTIVE' && (int) $staff['must_change_password'] === 0;
 ?>
 <section class="users-page staff-account-page">
     <a class="table-action-btn" href="<?= $escape($basePath . '/admin/users') ?>">Back to Staff Management</a>
     <header class="staff-account-identity">
     <h1><?= $escape($staff['full_name']) ?></h1>
-    <p><?= $staff['role'] === 'COLLECTOR' ? 'Collector' : 'Municipal Officer' ?> · <span class="user-status <?= $staff['account_status'] !== 'ACTIVE' ? 'status-inactive' : '' ?>"><?= $escape(ucfirst(strtolower($staff['account_status']))) ?></span></p>
+    <p><?= $staff['role'] === 'COLLECTOR' ? 'Collector' : 'Municipal Officer' ?> · <span class="user-status <?= $awaitingActivation ? 'status-pending' : ($staff['account_status'] !== 'ACTIVE' ? 'status-inactive' : 'status-active') ?>"><?= $awaitingActivation ? 'Awaiting Activation' : $escape(ucfirst(strtolower($staff['account_status']))) ?></span></p>
     <p>Login mobile: <?= $escape($staff['mobile_number']) ?></p>
     </header>
     <?php if ($error): ?><p class="page-notice staff-account-error" role="alert"><?= $escape($error) ?></p><?php endif; ?>

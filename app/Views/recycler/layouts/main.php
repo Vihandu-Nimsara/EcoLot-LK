@@ -50,6 +50,7 @@ $themeVersion = Asset::version('css/recycler/theme.css');
         >
     <?php endif; ?>
 
+    <link rel="stylesheet" href="<?= $assetBase ?>/css/workspace.css?v=<?= Asset::version('css/workspace.css') ?>">
 </head>
 
 <body class="recycler-app">
@@ -59,6 +60,7 @@ $themeVersion = Asset::version('css/recycler/theme.css');
     require dirname(__DIR__, 2) . '/components/workspace-body.php';
     ?>
     <?php include __DIR__ . '/action-dialog.php'; ?>
+    <script src="<?= $assetBase ?>/js/workspace-navigation.js?v=<?= Asset::version('js/workspace-navigation.js') ?>"></script>
     <script src="<?= $assetBase ?>/js/recycler/frontend-demo.js?v=<?= Asset::version('js/recycler/frontend-demo.js') ?>"></script>
 </body>
 

@@ -21,7 +21,7 @@ $captions = [
         <div><h1>Reports &amp; Analytics</h1><h2 class="report-section-title"><?= $escape(AdminReport::TABS[$tab]) ?></h2><p><?= $escape($captions[$tab]) ?></p></div>
         <button type="button" class="print-report-btn report-controls workspace-neutral-action" data-print-report>Print report</button>
     </header>
-    <nav class="report-tabs report-controls" aria-label="Report sections">
+    <nav class="report-tabs report-controls workspace-tabs" aria-label="Report sections">
         <?php foreach (AdminReport::TABS as $key => $label): ?>
             <a href="<?= $escape($url . '?' . http_build_query(['tab' => $key] + ($key === 'recyclers' ? [] : $dateQuery))) ?>"
                 <?= $key === $tab ? 'aria-current="page"' : '' ?>><?= $escape($label) ?></a>

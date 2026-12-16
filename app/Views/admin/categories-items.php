@@ -24,10 +24,10 @@ $nameLocked = $item && !empty($item['name_locked']);
     <?php else: ?>
     <?php if ($notice): ?><p class="catalogue-feedback" role="status"><?= $e($notice) ?></p><?php endif; ?>
     <div class="catalogue-summary">
-        <div class="catalogue-summary-card"><span class="catalogue-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 10 5-10 5L2 8l10-5Z M2 12l10 5 10-5 M2 16l10 5 10-5"/></svg></span><div><span>Total categories</span><strong><?= count($categories) ?></strong><small>Standard classifications (read-only)</small></div></div>
-        <div class="catalogue-summary-card"><span class="catalogue-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M12 16v5 M7 21h10"/></svg></span><div><span>Total e-waste items</span><strong><?= count($items) ?></strong><small>Registered items in the catalogue</small></div></div>
+        <div class="catalogue-summary-card"><span class="catalogue-summary-icon" aria-hidden="true">🗂️</span><div><span>Total categories</span><strong><?= count($categories) ?></strong><small>Standard classifications (read-only)</small></div></div>
+        <div class="catalogue-summary-card"><span class="catalogue-summary-icon" aria-hidden="true">🔌</span><div><span>Total e-waste items</span><strong><?= count($items) ?></strong><small>Registered items in the catalogue</small></div></div>
     </div>
-    <nav class="catalogue-tabs" aria-label="Catalogue sections" data-catalogue-tabs>
+    <nav class="catalogue-tabs workspace-tabs" aria-label="Catalogue sections" data-catalogue-tabs>
         <a id="catalogue-categories-tab" href="#categories" data-catalogue-tab="categories">Categories (<?= count($categories) ?>)</a>
         <a id="catalogue-items-tab" href="#items" data-catalogue-tab="items">E-Waste Items (<?= count($items) ?>)</a>
     </nav>
@@ -37,7 +37,7 @@ $nameLocked = $item && !empty($item['name_locked']);
             <div class="light-filter-controls"><div class="filter-field"><label for="category-search">Search categories</label><input id="category-search" name="search" type="search" placeholder="Category name"></div></div>
         </form>
         <p class="filter-result" data-category-filter-result role="status" aria-live="polite"></p>
-        <div class="data-table-wrapper categories-table-wrapper"><table class="categories-table">
+        <div class="data-table-wrapper categories-table-wrapper"><table class="categories-table directory-table">
             <thead><tr><th>ID</th><th>Name</th><th>Description</th><th>Items</th><th>Action</th></tr></thead>
             <tbody><?php foreach ($categories as $c): ?>
                 <tr data-category-row data-search="<?= $e($c['category_name'] . ' ' . $c['description']) ?>">
@@ -91,7 +91,7 @@ $nameLocked = $item && !empty($item['name_locked']);
             </div>
         </form>
         <p class="filter-result" data-item-filter-result role="status" aria-live="polite"></p>
-        <div class="data-table-wrapper items-table-wrapper"><table class="items-table catalogue-items-table">
+        <div class="data-table-wrapper items-table-wrapper"><table class="items-table catalogue-items-table directory-table">
             <thead><tr><th>ID</th><th>Category</th><th>Item</th><th>Collection Policy</th><th>Default Risk</th><th>Item status</th><th>Action</th></tr></thead>
             <tbody><?php foreach ($items as $i): ?>
                 <?php $policyClass = match ($i['collection_status']) { 'REVIEW_REQUIRED' => 'status-review', 'DO_NOT_COLLECT' => 'status-rejected', default => 'status-accepted' }; ?>

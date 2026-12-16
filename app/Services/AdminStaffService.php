@@ -87,7 +87,7 @@ final class AdminStaffService
     private function staff(int $id, bool $lock = false): array
     {
         $staff = $this->query("SELECT u.user_id, u.full_name, u.email, u.mobile_number, u.role,
-            u.account_status, u.must_change_password
+            u.account_status, u.must_change_password, u.created_by_admin_user_id
             FROM users u LEFT JOIN collectors c USING (user_id) LEFT JOIN municipal_officers o USING (user_id)
             WHERE u.user_id = ? AND (
                 (u.role = 'COLLECTOR' AND c.user_id IS NOT NULL AND o.user_id IS NULL)

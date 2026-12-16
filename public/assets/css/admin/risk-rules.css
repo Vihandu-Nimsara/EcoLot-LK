@@ -1,8 +1,5 @@
 .admin-app .risk-rules-page {width:100%;min-width:0;}
-.admin-app .rr-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 20px;}
-.admin-app .rr-metric {padding:18px;background:#fff;border:1px solid #dce8e1;border-radius:12px;display:grid;gap:8px;}
 .admin-app .rr-metric span,.admin-app .rr-muted {color:#52685c;font-size:.85rem;}
-.admin-app .rr-metric strong {font-size:1.8rem;color:#187249;line-height:1;}
 .admin-app .rr-layout {display:grid;grid-template-columns:minmax(230px, .85fr) minmax(0,1.65fr);gap:18px;align-items:start;}
 .admin-app .rr-layout .risk-card {margin:0;min-width:0;}
 .admin-app .rr-filters,.admin-app .rr-form {display:grid;gap:8px;}
@@ -25,8 +22,6 @@
 .admin-app .rr-guidance {font-size:.85rem;overflow-wrap:anywhere;margin:10px 0 0;white-space:pre-wrap;}
 .admin-app .rr-notice,.admin-app .rr-preview {padding:12px;border:1px solid #cce6d3;background:#eef9f2;border-radius:8px;margin:12px 0;}
 .admin-app .rr-error {border-color:#eab4b4;background:#fff1f1;color:#921e1e;}
-.admin-app .rr-modal {box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(650px,calc(100vw - 30px));max-height:min(86dvh,850px);overflow-y:auto;border:1px solid #d9e9de;border-radius:18px;background:#fff;color:#234638;box-shadow:0 18px 65px rgba(14,53,35,.2);padding:24px;}
-.admin-app .rr-modal::backdrop {background:rgba(7,38,25,.5);}
 .admin-app .rr-dialog-header,.admin-app .rr-dialog-actions {display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .admin-app .rr-dialog-header h2 {font-size:1.2rem;margin:0;}
 .admin-app .rr-confirm {display:flex;align-items:flex-start;gap:8px;line-height:1.5;}

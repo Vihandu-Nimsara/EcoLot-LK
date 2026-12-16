@@ -19,7 +19,7 @@ $userUrl = rtrim((string) $basePath, '/') . '/admin/users';
         </div>
     </div>
 
-    <nav class="users-view-switch" aria-label="User management views">
+    <nav class="users-view-switch workspace-tabs" aria-label="User management views">
         <a class="users-view-tab <?= $mode === 'requests' ? 'selected' : '' ?>" href="<?= $h($userUrl) ?>?view=requests" <?= $mode === 'requests' ? 'aria-current="page"' : '' ?>>Account Requests</a>
         <a class="users-view-tab <?= $mode === 'staff' ? 'selected' : '' ?>" href="<?= $h($userUrl) ?>" <?= $mode === 'staff' ? 'aria-current="page"' : '' ?>>Staff Management</a>
         <a class="users-view-tab <?= $mode === 'all' ? 'selected' : '' ?>" href="<?= $h($userUrl) ?>?view=all" <?= $mode === 'all' ? 'aria-current="page"' : '' ?>>All System Users</a>
@@ -73,7 +73,7 @@ $userUrl = rtrim((string) $basePath, '/') . '/admin/users';
             <div class="empty-state">No accounts match these filters.</div>
         <?php else: ?>
             <div class="users-table-wrap">
-                <table class="users-table">
+                <table class="users-table directory-table">
                     <thead><tr>
                         <th scope="col"><?= $mode === 'staff' ? 'STAFF MEMBER' : 'USER' ?></th>
                         <th scope="col">ROLE</th>
@@ -105,7 +105,7 @@ $userUrl = rtrim((string) $basePath, '/') . '/admin/users';
                             <?php if ($mode === 'all'): ?><td data-label="Identifier"><?= $h($user['identifier']) ?></td><?php endif; ?>
                             <td data-label="Status"><span class="status-badge <?= match ($user['status']) {
                                 'ACTIVE' => 'status-active', 'PENDING' => 'status-pending', default => 'status-neutral',
-                            } ?>"><?= $h(ucfirst(strtolower((string) $user['status']))) ?></span></td>
+                            } ?>"><?= !empty($user['awaiting_activation']) ? 'Awaiting Activation' : $h(ucfirst(strtolower((string) $user['status']))) ?></span></td>
                             <td data-label="Actions"><div class="row-actions staff-actions">
                                 <?php if ($user['kind'] === 'staff'): ?>
                                     <button class="table-action-btn" type="button" data-admin-dialog="view-user" data-name="<?= $h($user['name']) ?>" data-email="<?= $h($user['email']) ?>" data-phone="<?= $h($user['phone']) ?>" data-role="<?= $h($user['role_label']) ?>" data-identifier="<?= $h($user['identifier']) ?>">View</button>

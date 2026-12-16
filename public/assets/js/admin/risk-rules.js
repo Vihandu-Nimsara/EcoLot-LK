@@ -21,7 +21,12 @@ document.addEventListener('DOMContentLoaded', () => {
         filter();
     }
     const dialog = root.querySelector('[data-rr-dialog]');
-    if (!dialog) return;
+    if (!dialog) {
+        // The rule editor is server-rendered. Close and Escape return to its original link.
+        const trigger = document.getElementById(location.hash.slice(1));
+        if (trigger?.matches('.rr-edit')) trigger.focus();
+        return;
+    }
     if (typeof dialog.showModal === 'function') {
         dialog.close(); dialog.showModal();
         dialog.addEventListener('cancel', event => {

@@ -5,8 +5,8 @@ $live = !empty($activationData['live']);
 $self = rtrim((string)$basePath, '/') . '/admin/staff-requests/' . (int)$requestId . '/activation-management';
 ?>
 <section class="staff-requests-live" aria-label="Staff activation management">
-    <div class="srl-intro"><div><h2>Activation Management — Request #<?= (int)$requestId ?></h2><p><?= $live ? 'Official staff recovery. Replacement staging does not send SMS.' : 'Isolated test mode only. Replacement staging does not send SMS.' ?></p></div><a class="sar-secondary" href="<?= $h($back) ?>">Back to Account Requests</a></div>
-    <?php if ($notice !== null): ?><p class="srl-review-notice" role="status"><?= $h($notice) ?></p><?php endif; ?>
+    <div class="srl-intro"><div><h1>Activation Management — Request #<?= (int)$requestId ?></h1><p><?= $live ? 'Official staff recovery. Replacement staging does not send SMS.' : 'Isolated test mode only. Replacement staging does not send SMS.' ?></p></div><a class="sar-secondary" href="<?= $h($back) ?>">Back to Account Requests</a></div>
+    <?php if ($notice !== null): ?><p class="srl-review-notice <?= $activationData === null ? 'is-error' : '' ?>" role="status"><?= $h($notice) ?></p><?php endif; ?>
     <?php if (is_array($activationData)): $account=$activationData['account']; $jobs=$activationData['jobs']; $reasons=$activationData['reasons']; ?>
         <section class="srl-provision-readiness">
             <h3>Account #<?= (int)$account['user_id'] ?></h3>

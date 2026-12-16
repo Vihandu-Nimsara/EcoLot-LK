@@ -2,8 +2,6 @@
     "use strict";
 
     const body = document.body;
-    const navToggle = document.querySelector("[data-nav-toggle]");
-    const navClose = document.querySelector("[data-nav-close]");
     const dialog = document.querySelector("[data-workspace-dialog]");
     const form = dialog?.querySelector("[data-dialog-form]");
     const title = dialog?.querySelector("[data-dialog-title]");
@@ -51,11 +49,6 @@
         "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
     }[character]));
 
-    function setNavigation(open) {
-        body.classList.toggle("nav-open", open);
-        navToggle?.setAttribute("aria-expanded", String(open));
-    }
-
     function configFor(trigger) {
         if (trigger.dataset.adminDialog !== "view-user") return null;
         const name = escapeHtml(trigger.dataset.name);
@@ -89,8 +82,6 @@
         dialog.querySelector("input, select, textarea, [data-dialog-close]")?.focus();
     }
 
-    navToggle?.addEventListener("click", () => setNavigation(!body.classList.contains("nav-open")));
-    navClose?.addEventListener("click", () => setNavigation(false));
 
     document.addEventListener("click", (event) => {
         const trigger = event.target.closest("[data-admin-dialog]");
@@ -102,7 +93,7 @@
 
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
-            if (dialog && !dialog.hidden) closeDialog(); else setNavigation(false);
+            if (dialog && !dialog.hidden) closeDialog();
             return;
         }
         if (event.key === "Tab" && dialog && !dialog.hidden) {

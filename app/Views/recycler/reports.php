@@ -1,4 +1,5 @@
 <?php
+$workspaceTime = require dirname(__DIR__) . '/components/workspace-time.php';
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $statuses = ['SUBMITTED' => 'Submitted', 'WINNING' => 'Won', 'REJECTED' => 'Lost', 'WITHDRAWN' => 'Withdrawn'];
 ?>
@@ -35,7 +36,7 @@ $statuses = ['SUBMITTED' => 'Submitted', 'WINNING' => 'Won', 'REJECTED' => 'Lost
         <?php if (!$recentBids): ?><div class="empty-state">You have not placed any bids.</div><?php else: ?>
         <div class="workflow-table-wrapper"><table class="workflow-table"><thead><tr><th scope="col">Submitted</th><th scope="col">E-Lot</th><th scope="col">Current Bid</th><th scope="col">Status</th></tr></thead><tbody>
         <?php foreach ($recentBids as $bid): ?><tr>
-            <td><?= $escape($bid['submitted_at']) ?></td>
+            <td><?= $workspaceTime($bid['submitted_at']) ?></td>
             <td><a href="<?= $escape($basePath) ?>/recycler/e-lot/<?= (int) $bid['e_lot_id'] ?>"><?= $escape($bid['lot_code']) ?></a><span class="table-secondary-text"><?= $escape($bid['title']) ?></span></td>
             <td>LKR <?= $escape(ReportRange::decimal($bid['bid_amount'], 2)) ?></td>
             <td><span class="badge badge-<?= strtolower($bid['bid_status']) ?>"><?= $statuses[$bid['bid_status']] ?></span></td>
@@ -53,7 +54,7 @@ $statuses = ['SUBMITTED' => 'Submitted', 'WINNING' => 'Won', 'REJECTED' => 'Lost
         <?php if (!$recentAwards): ?><div class="empty-state">You have no awarded E-Lots.</div><?php else: ?>
         <div class="workflow-table-wrapper"><table class="workflow-table"><thead><tr><th scope="col">Award Date</th><th scope="col">E-Lot</th><th scope="col">Handover Date</th><th scope="col">Handover Status</th></tr></thead><tbody>
         <?php foreach ($recentAwards as $award): ?><tr>
-            <td><?= $escape($award['reviewed_at'] ?? 'Not recorded') ?></td>
+            <td><?= $workspaceTime($award['reviewed_at'] ?? 'Not recorded') ?></td>
             <td><a href="<?= $escape($basePath) ?>/recycler/awarded-e-lot/<?= (int) $award['e_lot_id'] ?>"><?= $escape($award['lot_code']) ?></a><span class="table-secondary-text"><?= $escape($award['title']) ?></span></td>
             <td><?= $escape($award['handover_date'] ?? 'Not recorded') ?></td>
             <td><span class="badge badge-<?= strtolower($award['handover_status'] ?? 'unrecorded') ?>"><?= $escape(ucfirst(strtolower($award['handover_status'] ?? 'Not recorded'))) ?></span></td>

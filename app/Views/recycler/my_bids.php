@@ -1,9 +1,11 @@
 <?php
+$workspaceTime = require dirname(__DIR__) . '/components/workspace-time.php';
 $escape = static fn ($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $now = (new DateTimeImmutable('now', new DateTimeZone('Asia/Colombo')))->format('Y-m-d H:i:s');
 $statuses = ['SUBMITTED' => 'Submitted', 'WINNING' => 'Won', 'REJECTED' => 'Lost', 'WITHDRAWN' => 'Withdrawn'];
 ?>
-<section class="my-bids-page"><section class="bid-card"><div class="bid-header"><div><h1>My Bids</h1><p>Your submitted bids and complete bid history.</p></div></div>
+<section class="my-bids-page"><div class="bid-header"><div><h1>My Bids</h1><p>Your submitted bids and complete bid history.</p></div></div>
+<section class="bid-card">
 <form class="light-filter" data-client-filter data-rows="[data-bid-row]" data-empty="[data-bids-empty]" data-result="[data-bids-result]">
 <div class="quick-filters" role="group" aria-label="Filter bids by status">
 <?php foreach (['' => 'All'] + $statuses as $value => $label): ?>
@@ -19,7 +21,7 @@ $statuses = ['SUBMITTED' => 'Submitted', 'WINNING' => 'Won', 'REJECTED' => 'Lost
 <td data-label="Category"><?= $escape($bid['category_name']) ?></td>
 <td data-label="My Bid"><strong>LKR <?= number_format((float) $bid['bid_amount'], 2) ?></strong><?php if ($bid['bid_status'] === 'SUBMITTED'): ?><span class="table-secondary-text">Highest active: LKR <?= number_format((float) $bid['highest_amount'], 2) ?></span><?php endif; ?></td>
 <td data-label="Status"><span class="badge badge-<?= strtolower($bid['bid_status']) ?>"><?= $statuses[$bid['bid_status']] ?></span></td>
-<td data-label="Submitted"><time class="table-date" datetime="<?= $escape(str_replace(' ', 'T', $bid['submitted_at'])) ?>"><?= $escape(substr($bid['submitted_at'], 0, 10)) ?><span class="table-secondary-text"><?= $escape(substr($bid['submitted_at'], 11, 5)) ?></span></time></td><td data-label="Bidding Deadline"><time class="table-date" datetime="<?= $escape(str_replace(' ', 'T', $bid['bidding_close_at'])) ?>"><?= $escape(substr($bid['bidding_close_at'], 0, 10)) ?><span class="table-secondary-text"><?= $escape(substr($bid['bidding_close_at'], 11, 5)) ?></span></time><?php if ($bid['bid_status'] === 'SUBMITTED' && !$bid['can_withdraw'] && !empty($bid['bidding_close_at']) && $bid['bidding_close_at'] <= $now): ?><span class="badge badge-closed">Bidding closed</span><?php endif; ?></td>
+<td data-label="Submitted"><?= $workspaceTime($bid['submitted_at']) ?></td><td data-label="Bidding Deadline"><?= $workspaceTime($bid['bidding_close_at']) ?><?php if ($bid['bid_status'] === 'SUBMITTED' && !$bid['can_withdraw'] && !empty($bid['bidding_close_at']) && $bid['bidding_close_at'] <= $now): ?><span class="badge badge-closed">Bidding closed</span><?php endif; ?></td>
 <td data-label="Actions"><div class="row-actions">
 <a class="edit-btn secondary-row-action" href="<?= $escape($basePath) ?>/recycler/e-lot/<?= (int) $bid['e_lot_id'] ?>?from=my-bids">View Details</a>
 <?php if ($bid['can_revise']): ?>

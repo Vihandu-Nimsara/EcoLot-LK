@@ -52,6 +52,7 @@
 }
 
 /* Keep compact identifiers intact; only long company/contact text may wrap. */
+@media (min-width: 1001px) {
 .admin-app .recycler-verification-page .recycler-verification-table { min-width: 920px; table-layout: auto; }
 .admin-app .recycler-verification-page .recycler-verification-table td { overflow-wrap: normal; word-break: normal; vertical-align: top; }
 .admin-app .recycler-verification-page .recycler-verification-table :is(th,td):nth-child(1) { min-width: 160px; max-width: 300px; }
@@ -63,4 +64,5 @@
 .admin-app .recycler-verification-page .recycler-verification-table :is(th,td):nth-child(7) { min-width: 134px; white-space: nowrap; }
 .admin-app .recycler-verification-page .recycler-verification-table td:nth-child(-n+2) { overflow-wrap: anywhere; }
 .admin-app .recycler-verification-page .recycler-verification-table .action-btn { white-space: nowrap; }
+}
 .admin-app .recycler-verification-page .recycler-verification-table-wrapper:focus-visible { outline: 3px solid var(--admin-green-600); outline-offset: 3px; }

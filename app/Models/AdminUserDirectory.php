@@ -12,6 +12,15 @@ final class AdminUserDirectory extends Model
     ];
     public const STATUSES = ['PENDING', 'ACTIVE', 'SUSPENDED', 'DISABLED'];
 
+    /** Display only. Keep the raw account status for filtering. */
+    public static function awaitingActivation(array $account): bool
+    {
+        return in_array($account['role'], ['MUNICIPAL_OFFICER', 'COLLECTOR'], true)
+            && $account['account_status'] === 'PENDING'
+            && (int) ($account['must_change_password'] ?? 0) === 1
+            && !empty($account['created_by_admin_user_id']);
+    }
+
     public function staffSummary(): array
     {
         return $this->query("SELECT COUNT(*) AS total,
@@ -50,6 +59,7 @@ final class AdminUserDirectory extends Model
         $limit = AdminDirectoryPage::SIZE;
         $offset = ($page['page'] - 1) * $limit;
         $rows = $this->query('SELECT u.user_id, u.full_name, u.email, u.mobile_number, u.role, u.account_status,
+            u.must_change_password, u.created_by_admin_user_id,
             ar.user_id AS recycler_user_id, ar.company_name' . $from . $where
             . " ORDER BY u.created_at DESC, u.user_id DESC LIMIT $limit OFFSET $offset", $params)->fetchAll(PDO::FETCH_ASSOC);
 
@@ -86,6 +96,7 @@ final class AdminUserDirectory extends Model
                 'role_label' => $roleLabel,
                 'identifier' => 'User #' . $id,
                 'status' => (string) $row['account_status'],
+                'awaiting_activation' => self::awaitingActivation($row),
                 'kind' => $kind,
                 'protected' => $rowRole === 'ADMIN',
                 'recycler_id' => $row['recycler_user_id'] !== null

@@ -20,12 +20,6 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
 };
 ?>
 <section class="staff-requests-live" data-staff-requests-live aria-label="Staff account applications">
-    <div class="srl-intro">
-        <div>
-            <h2>Staff Account Applications</h2>
-            <p>Review online and imported applications. Appointment reviews are audited. Account staging and SMS delivery are separate, guarded steps.</p>
-        </div>
-    </div>
     <?php $reviewNotice = Session::pullFlash('staff_request_review_notice'); ?>
     <?php if (is_array($reviewNotice) && isset($reviewNotice['message'])): ?>
         <div class="srl-review-notice <?= ($reviewNotice['type'] ?? '') === 'error' ? 'is-error' : '' ?>" role="status"><?= $h($reviewNotice['message']) ?></div>
@@ -42,45 +36,48 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
             Please check the application log. Existing staff accounts are unaffected.
         </div>
     <?php else: ?>
-        <div class="sar-summary" aria-label="Real account request counts">
-            <div class="sar-metric"><span>All Requests</span><strong><?= (int) ($summary['total'] ?? 0) ?></strong><small>Online and imported applications</small></div>
-            <div class="sar-metric"><span>Pending Review</span><strong><?= (int) ($summary['pending'] ?? 0) ?></strong><small>Awaiting verification</small></div>
-            <div class="sar-metric"><span>Approved</span><strong><?= (int) ($summary['approved'] ?? 0) ?></strong><small>Reviewed applications</small></div>
-            <div class="sar-metric"><span>Rejected</span><strong><?= (int) ($summary['rejected'] ?? 0) ?></strong><small>Declined applications</small></div>
+        <div class="staff-summary" aria-label="Real account request counts">
+            <div class="staff-summary-card"><span class="staff-summary-icon" aria-hidden="true">📋</span><div><span>All Requests</span><strong><?= (int) ($summary['total'] ?? 0) ?></strong><small>Online and imported applications</small></div></div>
+            <div class="staff-summary-card"><span class="staff-summary-icon" aria-hidden="true">⏳</span><div><span>Pending Review</span><strong><?= (int) ($summary['pending'] ?? 0) ?></strong><small>Awaiting verification</small></div></div>
+            <div class="staff-summary-card"><span class="staff-summary-icon" aria-hidden="true">✅</span><div><span>Approved</span><strong><?= (int) ($summary['approved'] ?? 0) ?></strong><small>Reviewed applications</small></div></div>
+            <div class="staff-summary-card"><span class="staff-summary-icon" aria-hidden="true">❌</span><div><span>Rejected</span><strong><?= (int) ($summary['rejected'] ?? 0) ?></strong><small>Declined applications</small></div></div>
         </div>
-        <section class="sar-panel" aria-labelledby="srl-requests-heading">
-            <div class="sar-panel-header">
+        <section class="users-card users-list-card" aria-labelledby="srl-requests-heading">
+            <div class="users-list-heading staff-list-heading">
                 <div>
                     <h2 id="srl-requests-heading">Account Requests</h2>
+                    <p>Review online and imported applications. Appointment reviews are audited. Account staging and SMS delivery are separate, guarded steps.</p>
                 </div>
             </div>
-            <form class="sar-controls srl-filters" method="get" action="<?= $h($userUrl) ?>">
+            <form class="light-filter srl-filters" method="get" action="<?= $h($userUrl) ?>">
                 <input type="hidden" name="view" value="requests">
-                <label>Search requests
-                    <input name="q" maxlength="120" type="search" value="<?= $h($filters['q'] ?? '') ?>" placeholder="Name, organization, email or reference">
-                </label>
-                <label>Role
-                    <select name="role">
-                        <option value="">All roles</option>
-                        <option value="MUNICIPAL_OFFICER" <?= ($filters['role'] ?? '') === 'MUNICIPAL_OFFICER' ? 'selected' : '' ?>>Municipal Officers</option>
-                        <option value="COLLECTOR" <?= ($filters['role'] ?? '') === 'COLLECTOR' ? 'selected' : '' ?>>Collectors</option>
-                    </select>
-                </label>
-                <label>Request status
-                    <select name="status">
-                        <option value="">All statuses</option>
-                        <?php foreach (['PENDING' => 'Pending', 'APPROVED' => 'Approved', 'REJECTED' => 'Rejected'] as $statusValue => $statusLabel): ?>
-                            <option value="<?= $h($statusValue) ?>" <?= ($filters['status'] ?? '') === $statusValue ? 'selected' : '' ?>><?= $h($statusLabel) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </label>
-                <button type="submit" class="sar-primary">Filter</button>
+                <div class="light-filter-controls">
+                    <label class="filter-field">Search requests
+                        <input name="q" maxlength="120" type="search" value="<?= $h($filters['q'] ?? '') ?>" placeholder="Name, organization, email or reference">
+                    </label>
+                    <label class="filter-field">Role
+                        <select name="role">
+                            <option value="">All roles</option>
+                            <option value="MUNICIPAL_OFFICER" <?= ($filters['role'] ?? '') === 'MUNICIPAL_OFFICER' ? 'selected' : '' ?>>Municipal Officers</option>
+                            <option value="COLLECTOR" <?= ($filters['role'] ?? '') === 'COLLECTOR' ? 'selected' : '' ?>>Collectors</option>
+                        </select>
+                    </label>
+                    <label class="filter-field">Request status
+                        <select name="status">
+                            <option value="">All statuses</option>
+                            <?php foreach (['PENDING' => 'Pending', 'APPROVED' => 'Approved', 'REJECTED' => 'Rejected'] as $statusValue => $statusLabel): ?>
+                                <option value="<?= $h($statusValue) ?>" <?= ($filters['status'] ?? '') === $statusValue ? 'selected' : '' ?>><?= $h($statusLabel) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+                    <button type="submit" class="action-btn approve-btn">Apply filters</button>
+                </div>
             </form>
             <?php if ($rows === []): ?>
                 <p class="sar-empty">No staff requests match these filters.</p>
             <?php else: ?>
                 <div class="sar-table-wrap">
-                    <table class="sar-table">
+                    <table class="sar-table directory-table">
                         <thead><tr>
                             <th scope="col">Applicant</th><th scope="col">Requested role</th>
                             <th scope="col">Organization</th><th scope="col">Request status</th>
@@ -97,12 +94,12 @@ $makePageUrl = static function (int $targetPage) use ($userUrl, $filters): strin
                             $provisionUrl = rtrim((string) $basePath, '/') . '/admin/staff-requests/' . (int) $request['request_id'] . '/provision';
                             ?>
                             <tr>
-                                <td><strong><?= $h($request['full_name']) ?></strong><small>Request #<?= (int) $request['request_id'] ?> · <?= $h($request['email']) ?></small></td>
-                                <td><?= $h($roleLabel) ?></td>
-                                <td><?= $h($request['organization_name']) ?></td>
-                                <td><span class="sar-status sar-<?= $h(strtolower($status)) ?>"><?= $h(ucfirst(strtolower($status))) ?></span></td>
-                                <td><span data-srl-account-status><?= $h($accountStatus) ?></span><small data-srl-sms-status>SMS: <?= $h($smsStatus === 'ACCEPTED' ? 'Accepted by provider' : ucfirst(strtolower(str_replace('_', ' ', $smsStatus)))) ?></small></td>
-                                <td>
+                                <td data-label="Applicant"><strong><?= $h($request['full_name']) ?></strong><small>Request #<?= (int) $request['request_id'] ?> · <?= $h($request['email']) ?></small></td>
+                                <td data-label="Requested role"><?= $h($roleLabel) ?></td>
+                                <td data-label="Organization"><?= $h($request['organization_name']) ?></td>
+                                <td data-label="Request status"><span class="sar-status sar-<?= $h(strtolower($status)) ?>"><?= $h(ucfirst(strtolower($status))) ?></span></td>
+                                <td data-label="Access status"><span data-srl-account-status><?= $h($accountStatus) ?></span><small data-srl-sms-status>SMS: <?= $h($smsStatus === 'ACCEPTED' ? 'Accepted by provider' : ucfirst(strtolower(str_replace('_', ' ', $smsStatus)))) ?></small></td>
+                                <td data-label="Actions">
                                     <button type="button" class="sar-table-btn" data-srl-open="<?= (int) $request['request_id'] ?>" aria-haspopup="dialog">Review Details</button>
                                     <dialog class="srl-review-dialog" data-srl-dialog="<?= (int) $request['request_id'] ?>" aria-label="Review staff request #<?= (int) $request['request_id'] ?>">
                                         <div class="srl-review-header">
