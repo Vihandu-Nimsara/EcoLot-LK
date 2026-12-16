@@ -1,3 +1,10 @@
 .git
 .env
 storage
+
+# The existing image only copies the Apache virtual host.
+**
+!Dockerfile
+!docker/
+docker/*
+!docker/apache.conf

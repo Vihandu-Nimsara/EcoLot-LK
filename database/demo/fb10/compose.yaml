@@ -1,0 +1,46 @@
+services:
+  web:
+    networks: [default, loopback]
+    extra_hosts: ["app.notify.lk=127.0.0.1","notify.lk=127.0.0.1","app.notify.lk=::1","notify.lk=::1"]
+    image: ecolot-fb10-web:latest
+    ports: !override ["127.0.0.1:8090:80"]
+    volumes: !override
+      - ./app:/var/www/html/app:ro
+      - ./routes:/var/www/html/routes:ro
+      - ./public:/var/www/html/public:ro
+      - ./config/app.php:/var/www/html/config/app.php:ro
+      - ./config/database.php:/var/www/html/config/database.php:ro
+      - ./database/demo/fb10/offline.php:/var/www/html/config/sms.php:ro
+      - ./database/demo/fb10:/var/www/html/database/demo/fb10:ro
+      - app_storage:/var/www/html/storage
+    environment:
+      APP_ENV: fb10
+      DB_DATABASE: ecolot_test_fb10
+      ECOLOT_TEST_STAFF_ACTIVATION: "1"
+      ECOLOT_STAFF_ADMIN_PROVISION_TEST: "1"
+      ECOLOT_STAFF_ONBOARDING_STAGE: "1"
+      ECOLOT_STAFF_ONBOARDING_DB: ecolot_test_fb10
+      ECOLOT_STAFF_SMS_OUTBOX_KEY_B64: ${FB10_KEY:?Use the demo launcher}
+      NOTIFY_LK_USER_ID: ""
+      NOTIFY_LK_API_KEY: ""
+      NOTIFY_LK_SENDER_ID: ""
+  db:
+    hostname: fb10-db
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: ecolot_test_fb10
+    ports: !reset []
+    volumes: !override
+      - mysql8:/var/lib/mysql
+      - ./database:/demo-source:ro
+      - ./database/demo/fb10/schema.sh:/docker-entrypoint-initdb.d/01-schema.sh:ro
+      - ./database/demo/fb10/init.sql:/docker-entrypoint-initdb.d/02-demo.sql:ro
+  phpmyadmin:
+    networks: [default, loopback]
+    ports: !override ["127.0.0.1:8091:80"]
+networks:
+  loopback: {}
+  default:
+    internal: true
+volumes:
+  mysql8:
