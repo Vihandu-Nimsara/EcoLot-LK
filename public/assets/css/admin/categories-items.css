@@ -151,6 +151,8 @@
 .admin-app .catalogue-page-buttons button:disabled { opacity:.45; cursor:default; }
 .admin-app .catalogue-dialog { position:static; width:100%; max-width:none; box-sizing:border-box; margin:16px 0; padding:24px; border:1px solid var(--admin-border); border-radius:16px; background:white; color:var(--admin-text); }
 .admin-app .catalogue-enhanced .catalogue-dialog:not([open]) { display:none; }
+/* The #item-form fragment can focus the native dialog after showModal(). */
+.admin-app .category-items-page .catalogue-dialog:modal:focus-visible { outline: none; }
 .admin-app .catalogue-dialog-heading h2 { font-size:1.2rem; margin:0; }
 .admin-app .catalogue-dialog-heading { padding-bottom:14px; border-bottom:1px solid var(--admin-border); display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
 .admin-app .catalogue-dialog-heading .section-heading { margin-bottom:0; }

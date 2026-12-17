@@ -17,7 +17,7 @@
 }
 
 .recycler-verification-table {
-    min-width: 1040px;
+    min-width: 780px;
 }
 
 .table-primary-text,
@@ -51,18 +51,17 @@
     white-space: nowrap;
 }
 
-/* Keep compact identifiers intact; only long company/contact text may wrap. */
-@media (min-width: 1001px) {
-.admin-app .recycler-verification-page .recycler-verification-table { min-width: 920px; table-layout: auto; }
-.admin-app .recycler-verification-page .recycler-verification-table td { overflow-wrap: normal; word-break: normal; vertical-align: top; }
-.admin-app .recycler-verification-page .recycler-verification-table :is(th,td):nth-child(1) { min-width: 160px; max-width: 300px; }
-.admin-app .recycler-verification-page .recycler-verification-table :is(th,td):nth-child(2) { min-width: 180px; max-width: 320px; }
-.admin-app .recycler-verification-page .recycler-verification-table :is(th,td):nth-child(3) { min-width: 110px; white-space: nowrap; }
-.admin-app .recycler-verification-page .recycler-verification-table :is(th,td):nth-child(4) { min-width: 92px; white-space: nowrap; }
-.admin-app .recycler-verification-page .recycler-verification-table :is(th,td):nth-child(5) { min-width: 135px; white-space: nowrap; }
-.admin-app .recycler-verification-page .recycler-verification-table :is(th,td):nth-child(6) { min-width: 100px; }
-.admin-app .recycler-verification-page .recycler-verification-table :is(th,td):nth-child(7) { min-width: 134px; white-space: nowrap; }
-.admin-app .recycler-verification-page .recycler-verification-table td:nth-child(-n+2) { overflow-wrap: anywhere; }
-.admin-app .recycler-verification-page .recycler-verification-table .action-btn { white-space: nowrap; }
-}
+
+.recycler-verification-page .staff-summary { margin-bottom: 20px; }
+.recycler-verification-page .staff-summary strong { display: block; }
+.recycler-verification-page .staff-summary-card { font-size: .875rem; }
+.recycler-verification-page summary { cursor: pointer; font-size: .8125rem; margin-top: 6px; }
+.recycler-verification-page :is(summary, td a:not(.action-btn)) { color: var(--admin-green-800); }
+.recycler-verification-page .recycler-verification-table td { vertical-align: top; overflow-wrap: anywhere; }
+.recycler-verification-page td .action-btn { white-space: nowrap; }
 .admin-app .recycler-verification-page .recycler-verification-table-wrapper:focus-visible { outline: 3px solid var(--admin-green-600); outline-offset: 3px; }
+@media (max-width: 700px) {
+    .admin-app .recycler-verification-page .staff-summary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+    .admin-app .recycler-verification-page .staff-summary-card { padding: 12px; min-height: 0; }
+    .admin-app .recycler-verification-page .staff-summary-icon { display: none; }
+}

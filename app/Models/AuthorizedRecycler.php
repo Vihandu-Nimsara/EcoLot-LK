@@ -86,15 +86,26 @@ final class AuthorizedRecycler extends Model
         JOIN users u
             ON u.user_id = r.user_id
         LEFT JOIN recycler_licenses l
-            ON l.license_id = (
+            ON l.recycler_user_id = r.user_id AND l.license_id = CASE
+            WHEN r.verification_status IN ('PENDING','REJECTED') THEN (
                 SELECT l2.license_id
                 FROM recycler_licenses l2
                 WHERE l2.recycler_user_id = r.user_id
                 ORDER BY l2.submitted_at DESC, l2.license_id DESC
                 LIMIT 1
-            )";
+            ) ELSE r.current_license_id END";
+        $expired = "r.verification_status IN ('VERIFIED','SUSPENDED') AND
+            (l.license_status='EXPIRED' OR l.expiry_date < CURRENT_DATE)";
+        $summary = $this->query("SELECT COUNT(*) AS total,
+            COUNT(CASE WHEN r.verification_status='PENDING' THEN 1 END) AS pending,
+            COUNT(CASE WHEN r.verification_status='VERIFIED' THEN 1 END) AS verified,
+            COUNT(CASE WHEN $expired THEN 1 END) AS expired" . $from)->fetch();
         $params = [];
         $where = ' WHERE 1';
+        $expiry = ($input['expiry'] ?? '') === 'expired' ? 'expired' : '';
+        if ($expiry) {
+            $where .= " AND ($expired)";
+        }
         if ($status !== '') {
             $where .= ' AND r.verification_status = ?';
             $params[] = $status;
@@ -119,9 +130,49 @@ final class AuthorizedRecycler extends Model
             u.email,
             u.mobile_number AS phone,
             l.license_number AS license_no,
-            l.expiry_date AS license_expiry" . $from . $where
+            l.expiry_date AS license_expiry, l.license_status, u.account_status,
+            l.reviewed_at IS NOT NULL AND l.reviewed_by_admin_user_id IS NOT NULL AS approval_recorded,
+            l.expiry_date < CURRENT_DATE AS past_expiry,
+            (SELECT COUNT(*) FROM recycler_capability_change_requests c
+                WHERE c.recycler_user_id=r.user_id AND c.request_status='PENDING') AS changes,
+            (SELECT COUNT(*) FROM recycler_license_update_requests q
+                WHERE q.recycler_user_id=r.user_id AND q.request_status='PENDING') AS renewals,
+            EXISTS(SELECT 1 FROM recycler_license_update_requests q
+                WHERE q.recycler_user_id=r.user_id AND q.current_license_id=l.license_id
+                AND q.request_status='APPROVED') AS replacement,
+            (SELECT COUNT(*) FROM recycler_license_scopes s
+                WHERE s.license_id=l.license_id AND s.scope_status='PENDING') AS proposals" . $from . $where
             . " ORDER BY r.submitted_at DESC, r.user_id DESC LIMIT $limit OFFSET $offset", $params)->fetchAll();
-        return $page + ['rows' => $rows, 'filters' => compact('q', 'status')];
+        $renewals = new RecyclerLicenseRenewalService($this->db);
+        foreach ($rows as &$row) {
+            $id = (int)$row['recycler_id'];
+            $row['scope_review'] = $row['replacement'] && $renewals->canReviewScope($id)
+                && ($row['proposals'] || $this->missingReplacementScope($id));
+        }
+        unset($row);
+        return $page + compact('rows', 'summary') + ['filters' => compact('q', 'status', 'expiry')];
+    }
+
+    private function missingReplacementScope(int $id): bool
+    {
+        $review = new RecyclerLicenseReviewService($this->db);
+        try {
+            foreach ($this->capabilitiesForRecycler($id) as $row) {
+                if ($row['capability_status'] === 'APPROVED') {
+                    $review->requireScope($id, (int)$row['category_id'], null, (int)$row['can_handle_high_risk'], true);
+                }
+            }
+            foreach ((new RecyclerAuthorizedActivity($this->db))->forRecycler($id) as $row) {
+                if ($row['activity_status'] === 'APPROVED') {
+                    $review->requireScope($id, null, $row['activity_type'], null, true);
+                }
+            }
+        } catch (PDOException $error) {
+            throw $error;
+        } catch (RuntimeException $error) {
+            return true;
+        }
+        return false;
     }
 
     public function verificationDetails(int $recyclerId): ?array
