@@ -15,7 +15,6 @@
     <section class="registration-card" aria-labelledby="login-title">
         <div class="registration-form-panel">
             <header class="registration-heading">
-                <a class="back-link" href="<?= htmlspecialchars($basePath . '/', ENT_QUOTES, 'UTF-8') ?>"><span aria-hidden="true">←</span> Back to Home</a>
                 <h1 id="login-title">Sign In</h1>
             </header>
 
@@ -101,6 +100,7 @@
 
             <p class="login-text">Don't have an account? <a href="<?= htmlspecialchars($basePath . '/register', ENT_QUOTES, 'UTF-8') ?>">Create an account</a></p>
             <p class="login-text">Already approved as staff? <a href="<?= htmlspecialchars($basePath . '/staff/activate', ENT_QUOTES, 'UTF-8') ?>">Activate your account</a></p>
+            <a class="back-link" href="<?= htmlspecialchars($basePath . '/', ENT_QUOTES, 'UTF-8') ?>"><span aria-hidden="true">←</span> Back to Home</a>
         </div>
         <?php require __DIR__ . '/brand-panel.php'; ?>
     </section>

@@ -89,3 +89,11 @@
     background: #e9f8ee;
     border-color: #bfe6cb;
 }
+
+.back-link {
+    display: block;
+    width: fit-content;
+    margin: 20px auto 0;
+    color: var(--login-muted);
+    font-weight: 500;
+}
