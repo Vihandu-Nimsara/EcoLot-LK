@@ -520,6 +520,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                         class="map-status"
                         aria-live="polite"
                     ></p>
+               
 
                     <?php foreach (['latitude', 'longitude'] as $mapField): ?>
                         <?php if (!empty($errors[$mapField])): ?>
@@ -534,9 +535,11 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                         <?php endif; ?>
                     <?php endforeach; ?>
 
+
                 </div>
 
                 <!-- SUBMIT BUTTON AND LINKS -->
+ 
                 <div class="form-submit-area">
 
                     <button
