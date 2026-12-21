@@ -328,7 +328,17 @@ class RegistrationController extends Controller
         array $old = [],
         ?string $csrfToken = null
     ): void {
+        try {
+            $postalAreas = (new PostalCodeArea())->activeAreas();
+        } catch (Throwable $exception) {
+            error_log('Public registration postal area lookup failed: ' . $exception::class);
+            $postalAreas = [];
+            $errors['general'] ??= ['Postal areas are temporarily unavailable. Please try again later.'];
+            http_response_code(500);
+        }
+
         $this->view('auth/register-public', [
+            'postalAreas' => $postalAreas,
             'csrfToken' => $csrfToken ?? Csrf::token(),
             'errors' => $errors,
             'old' => $old,

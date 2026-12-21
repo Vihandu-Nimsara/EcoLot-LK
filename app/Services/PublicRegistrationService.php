@@ -3,15 +3,6 @@ declare(strict_types=1);
 
 final class PublicRegistrationService
 {
-    private const POSTAL_CODES = [
-        '11100',
-        '10800',
-        '10600',
-        '10500',
-        '00800',
-        '00700',
-    ];
-
     // Rough bounding box around Sri Lanka, used to reject impossible pins.
     private const LAT_MIN = 5.85;
     private const LAT_MAX = 9.90;
@@ -28,10 +19,7 @@ final class PublicRegistrationService
             'email' => ['email', 'max:255'],
             'password' => ['required', 'min:8', 'max:128'],
             'password_confirmation' => ['required', 'max:128'],
-            'postal_code' => [
-                'required',
-                'in:' . implode(',', self::POSTAL_CODES),
-            ],
+            'postal_code' => ['required'],
             'address' => ['required', 'min:5', 'max:500'],
         ]);
 

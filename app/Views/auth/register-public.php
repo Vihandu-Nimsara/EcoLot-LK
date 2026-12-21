@@ -311,18 +311,8 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                             Select your area
                         </option>
 
-                        <?php
-                        $postalAreas = [
-                            'Wellawatte' => '11100',
-                            'Rajagiriya' => '10800',
-                            'Narahenpita' => '10600',
-                            'Kollupitiya' => '10500',
-                            'Borella' => '00800',
-                            'Cinnamon Gardens' => '00700',
-                        ];
-                        ?>
-
-                        <?php foreach ($postalAreas as $areaName => $areaCode): ?>
+                        <?php foreach ($postalAreas as $area): ?>
+                            <?php $areaCode = (string) $area['postal_code']; ?>
                             <option
                                 value="<?= htmlspecialchars(
                                     $areaCode,
@@ -334,7 +324,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                                     : '' ?>
                             >
                                 <?= htmlspecialchars(
-                                    $areaName . ' — ' . $areaCode,
+                                    $area['area_name'] . ' — ' . $areaCode,
                                     ENT_QUOTES,
                                     'UTF-8'
                                 ) ?>
@@ -444,11 +434,6 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
 
                         <div id="map-controls">
 
-                            <div
-                                id="place-autocomplete-container"
-                                class="place-autocomplete-container"
-                            ></div>
-
                             <div class="map-actions">
                                 <button
                                     type="button"
@@ -462,12 +447,16 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
 
                             <div
                                 id="location-map"
+                                data-map-src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
                                 class="location-map"
                                 aria-label="Map for selecting your exact location"
                             ></div>
 
                         </div>
 
+                        <button type="button" id="retry-map" class="map-btn map-btn-secondary" hidden>
+                            Retry map
+                        </button>
                     <?php endif; ?>
 
                     <!-- MANUAL COORDINATES -->
@@ -595,16 +584,6 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
         'UTF-8'
     ) ?>"
 ></script>
-
-<?php if ($googleMapsKey !== ''): ?>
-
-<script
-    async
-    onerror="handleGoogleMapsLoadError()"
-    src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
-></script>
-
-<?php endif; ?>
 
 </body>
 </html>

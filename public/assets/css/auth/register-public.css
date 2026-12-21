@@ -245,15 +245,6 @@
     overflow: hidden;
 }
 
-.public-registration-page .place-autocomplete-container {
-    width: 100%;
-}
-
-.public-registration-page .place-autocomplete-container gmp-place-autocomplete {
-    width: 100%;
-    color-scheme: light;
-}
-
 .public-registration-page .map-actions {
     display: flex;
 }
@@ -308,11 +299,10 @@
     .public-registration-page .location-map {
         height: 240px;
     }
+}
 
-    /* Ensure hidden map/fallback sections behave correctly. */
+.public-registration-page #retry-map[hidden],
 .public-registration-page #manual-coordinates[hidden],
 .public-registration-page #map-controls[hidden] {
     display: none !important;
 }
-}
-
