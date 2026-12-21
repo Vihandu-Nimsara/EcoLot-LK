@@ -1,9 +1,11 @@
+
 <?php
 $errors = isset($errors) && is_array($errors) ? $errors : [];
 $old = isset($old) && is_array($old) ? $old : [];
 $csrfToken = isset($csrfToken) && is_string($csrfToken)
     ? $csrfToken
     : '';
+
 $googleMapsKey = isset($appConfig) && is_array($appConfig)
     ? trim((string) ($appConfig['google_maps_api_key'] ?? ''))
     : '';
@@ -59,9 +61,14 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
 
 <body>
 <main class="registration-page public-registration-page">
+
     <section class="registration-card">
+
+        <!-- LEFT SIDE: BASIC REGISTRATION DETAILS -->
         <div class="registration-form-panel">
+
             <header class="registration-heading">
+
                 <a
                     class="back-link"
                     href="<?= htmlspecialchars(
@@ -74,6 +81,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                 </a>
 
                 <h1>Create Your Profile</h1>
+
             </header>
 
             <?php if (!empty($errors['general'])): ?>
@@ -86,8 +94,14 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                 </p>
             <?php endif; ?>
 
+            <!--
+                The form contains the basic registration fields.
+                Location fields and submit button are associated
+                with this form using the HTML form attribute.
+            -->
             <form
                 class="registration-form"
+                id="public-registration-form"
                 action="<?= htmlspecialchars(
                     $basePath . '/register/public',
                     ENT_QUOTES,
@@ -95,6 +109,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                 ) ?>"
                 method="post"
             >
+
                 <input
                     type="hidden"
                     name="_csrf_token"
@@ -105,6 +120,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                     ) ?>"
                 >
 
+                <!-- FIRST NAME -->
                 <div class="form-group">
                     <label for="first-name">First Name</label>
 
@@ -134,6 +150,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                     <?php endif; ?>
                 </div>
 
+                <!-- LAST NAME -->
                 <div class="form-group">
                     <label for="last-name">Last Name</label>
 
@@ -163,6 +180,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                     <?php endif; ?>
                 </div>
 
+                <!-- CONTACT NUMBER -->
                 <div class="form-group">
                     <label for="contact-number">Contact Number</label>
 
@@ -193,6 +211,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                     <?php endif; ?>
                 </div>
 
+                <!-- EMAIL -->
                 <div class="form-group">
                     <label for="public-email">Email</label>
 
@@ -221,6 +240,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                     <?php endif; ?>
                 </div>
 
+                <!-- PASSWORD -->
                 <div class="form-group">
                     <label for="public-password">Password</label>
 
@@ -246,6 +266,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                     <?php endif; ?>
                 </div>
 
+                <!-- CONFIRM PASSWORD -->
                 <div class="form-group">
                     <label for="public-password-confirmation">
                         Confirm Password
@@ -273,6 +294,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                     <?php endif; ?>
                 </div>
 
+                <!-- POSTAL CODE -->
                 <div class="form-group">
                     <label for="postal-code">Postal Code</label>
 
@@ -289,18 +311,8 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                             Select your area
                         </option>
 
-                        <?php
-                        $postalAreas = [
-                            'Wellawatte' => '11100',
-                            'Rajagiriya' => '10800',
-                            'Narahenpita' => '10600',
-                            'Kollupitiya' => '10500',
-                            'Borella' => '00800',
-                            'Cinnamon Gardens' => '00700',
-                        ];
-                        ?>
-
-                        <?php foreach ($postalAreas as $areaName => $areaCode): ?>
+                        <?php foreach ($postalAreas as $area): ?>
+                            <?php $areaCode = (string) $area['postal_code']; ?>
                             <option
                                 value="<?= htmlspecialchars(
                                     $areaCode,
@@ -312,7 +324,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                                     : '' ?>
                             >
                                 <?= htmlspecialchars(
-                                    $areaName . ' — ' . $areaCode,
+                                    $area['area_name'] . ' — ' . $areaCode,
                                     ENT_QUOTES,
                                     'UTF-8'
                                 ) ?>
@@ -331,6 +343,58 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                     <?php endif; ?>
                 </div>
 
+            </form>
+
+        </div>
+
+        <!-- KEEP THE EXISTING LEAF ARTWORK UNCHANGED -->
+        <div class="leaf-artwork" aria-hidden="true">
+            <img
+                src="<?= htmlspecialchars(
+                    $basePath . '/assets/images/registration-leaf.svg',
+                    ENT_QUOTES,
+                    'UTF-8'
+                ) ?>"
+                alt=""
+                class="registration-leaf-image"
+                draggable="false"
+            >
+        </div>
+
+        <!-- RIGHT SIDE: BRANDING AND LOCATION -->
+        <aside class="registration-brand-panel">
+
+            <!-- EXISTING BRANDING -->
+            <div class="brand-content">
+
+                <div class="brand-logo-row">
+                    <img
+                        src="<?= htmlspecialchars(
+                            $basePath . '/assets/images/ecolot-logo.png',
+                            ENT_QUOTES,
+                            'UTF-8'
+                        ) ?>"
+                        alt="EcoLot LK"
+                        class="brand-logo"
+                    >
+                </div>
+
+                <h2>
+                    Welcome To<br>
+                    <span class="brand-name">EcoLotLK</span>
+                </h2>
+
+                <p>
+                    Be a part of EcoLot LK! Create your account
+                    to start your journey with us...
+                </p>
+
+            </div>
+
+            <!-- LOCATION SECTION -->
+            <div class="public-location-panel">
+
+                <!-- ADDRESS -->
                 <div class="form-group">
                     <label for="address">Address</label>
 
@@ -338,6 +402,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                         type="text"
                         id="address"
                         name="address"
+                        form="public-registration-form"
                         placeholder="Enter your address"
                         autocomplete="street-address"
                         maxlength="500"
@@ -360,37 +425,91 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                     <?php endif; ?>
                 </div>
 
+                <!-- MAP -->
                 <div class="form-group map-group">
+
                     <p>Confirm your location</p>
+
                     <?php if ($googleMapsKey !== ''): ?>
+
                         <div id="map-controls">
-                            <div id="place-autocomplete-container" class="place-autocomplete-container"></div>
+
                             <div class="map-actions">
-                                <button type="button" id="use-my-location-btn" class="map-btn map-btn-secondary" disabled>
+                                <button
+                                    type="button"
+                                    id="use-my-location-btn"
+                                    class="map-btn map-btn-secondary"
+                                    disabled
+                                >
                                     Use my current location
                                 </button>
                             </div>
-                            <div id="location-map" class="location-map" aria-label="Map for selecting your exact location"></div>
+
+                            <div
+                                id="location-map"
+                                data-map-src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
+                                class="location-map"
+                                aria-label="Map for selecting your exact location"
+                            ></div>
+
                         </div>
+
+                        <button type="button" id="retry-map" class="map-btn map-btn-secondary" hidden>
+                            Retry map
+                        </button>
                     <?php endif; ?>
 
+                    <!-- MANUAL COORDINATES -->
                     <div id="manual-coordinates">
-                        <p>Enter your location coordinates below.</p>
+
+                        <p>
+                            Enter your location coordinates below.
+                        </p>
+
                         <div class="form-group">
                             <label for="latitude">Latitude</label>
-                            <input type="number" id="latitude" name="latitude" step="any"
+
+                            <input
+                                type="number"
+                                id="latitude"
+                                name="latitude"
+                                form="public-registration-form"
+                                step="any"
                                 placeholder="Example: 6.9271"
-                                value="<?= htmlspecialchars($old['latitude'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                value="<?= htmlspecialchars(
+                                    $old['latitude'] ?? '',
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
+                            >
                         </div>
+
                         <div class="form-group">
                             <label for="longitude">Longitude</label>
-                            <input type="number" id="longitude" name="longitude" step="any"
+
+                            <input
+                                type="number"
+                                id="longitude"
+                                name="longitude"
+                                form="public-registration-form"
+                                step="any"
                                 placeholder="Example: 79.8612"
-                                value="<?= htmlspecialchars($old['longitude'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                value="<?= htmlspecialchars(
+                                    $old['longitude'] ?? '',
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
+                            >
                         </div>
+
                     </div>
 
-                    <p id="location-status" class="map-status" aria-live="polite"></p>
+                    <p
+                        id="location-status"
+                        class="map-status"
+                        aria-live="polite"
+                    ></p>
+               
 
                     <?php foreach (['latitude', 'longitude'] as $mapField): ?>
                         <?php if (!empty($errors[$mapField])): ?>
@@ -404,11 +523,17 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                             <?php break; ?>
                         <?php endif; ?>
                     <?php endforeach; ?>
+
+
                 </div>
 
+                <!-- SUBMIT BUTTON AND LINKS -->
+ 
                 <div class="form-submit-area">
+
                     <button
                         type="submit"
+                        form="public-registration-form"
                         class="create-profile-btn"
                     >
                         Create Profile
@@ -441,49 +566,15 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
                             log in
                         </a>
                     </p>
-                </div>
-            </form>
-        </div>
 
-        <div class="leaf-artwork" aria-hidden="true">
-            <img
-                src="<?= htmlspecialchars(
-                    $basePath . '/assets/images/registration-leaf.svg',
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>"
-                alt=""
-                class="registration-leaf-image"
-                draggable="false"
-            >
-        </div>
-
-        <aside class="registration-brand-panel">
-            <div class="brand-content">
-                <div class="brand-logo-row">
-                    <img
-                        src="<?= htmlspecialchars(
-                            $basePath . '/assets/images/ecolot-logo.png',
-                            ENT_QUOTES,
-                            'UTF-8'
-                        ) ?>"
-                        alt="EcoLot LK"
-                        class="brand-logo"
-                    >
                 </div>
 
-                <h2>
-                    Welcome To<br>
-                    <span class="brand-name">EcoLotLK</span>
-                </h2>
-
-                <p>
-                    Be a part of EcoLot LK! Create your account
-                    to start your journey with us...
-                </p>
             </div>
+
         </aside>
+
     </section>
+
 </main>
 
 <script
@@ -493,12 +584,6 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
         'UTF-8'
     ) ?>"
 ></script>
-<?php if ($googleMapsKey !== ''): ?>
-<script
-    async
-    onerror="handleGoogleMapsLoadError()"
-    src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
-></script>
-<?php endif; ?>
+
 </body>
 </html>
