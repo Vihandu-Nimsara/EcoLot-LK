@@ -3,14 +3,11 @@ declare(strict_types=1);
 
 final class PublicRegistrationService
 {
-    private const POSTAL_CODES = [
-        '11100',
-        '10800',
-        '10600',
-        '10500',
-        '00800',
-        '00700',
-    ];
+    // Rough bounding box around Sri Lanka, used to reject impossible pins.
+    private const LAT_MIN = 5.85;
+    private const LAT_MAX = 9.90;
+    private const LNG_MIN = 79.50;
+    private const LNG_MAX = 81.95;
 
     public function validate(array $input): array
     {
@@ -22,10 +19,7 @@ final class PublicRegistrationService
             'email' => ['email', 'max:255'],
             'password' => ['required', 'min:8', 'max:128'],
             'password_confirmation' => ['required', 'max:128'],
-            'postal_code' => [
-                'required',
-                'in:' . implode(',', self::POSTAL_CODES),
-            ],
+            'postal_code' => ['required'],
             'address' => ['required', 'min:5', 'max:500'],
         ]);
 
@@ -49,6 +43,8 @@ final class PublicRegistrationService
                     'The selected postal area is not currently available.';
             }
         }
+
+        $this->validateMapLocation($input, $errors);
 
         PasswordPolicy::validate($input['password'], $input['password_confirmation'], $errors, 'password', 'password_confirmation');
         $this->validateUniqueness($input, $mobileNumber, $errors);
@@ -89,6 +85,8 @@ final class PublicRegistrationService
                 'user_id' => $userId,
                 'postal_area_id' => $postalAreaId,
                 'address' => $input['address'],
+                'latitude' => round((float) $input['latitude'], 7),
+                'longitude' => round((float) $input['longitude'], 7),
             ]);
 
             $connection->commit();
@@ -100,6 +98,36 @@ final class PublicRegistrationService
             }
 
             throw $exception;
+        }
+    }
+
+    private function validateMapLocation(array $input, array &$errors): void
+    {
+        $latitude = $input['latitude'] ?? '';
+        $longitude = $input['longitude'] ?? '';
+
+        if ($latitude === '' || $longitude === '') {
+            $errors['latitude'][] =
+                'Select your location on the map or enter its latitude and longitude.';
+
+            return;
+        }
+
+        if (!is_numeric($latitude) || !is_numeric($longitude)) {
+            $errors['latitude'][] = 'The selected map location is invalid.';
+
+            return;
+        }
+
+        $lat = (float) $latitude;
+        $lng = (float) $longitude;
+
+        if (
+            $lat < self::LAT_MIN || $lat > self::LAT_MAX
+            || $lng < self::LNG_MIN || $lng > self::LNG_MAX
+        ) {
+            $errors['latitude'][] =
+                'The selected location must be within Sri Lanka.';
         }
     }
 

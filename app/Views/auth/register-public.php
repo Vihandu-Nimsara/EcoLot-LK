@@ -1,9 +1,18 @@
+
 <?php
 $errors = isset($errors) && is_array($errors) ? $errors : [];
 $old = isset($old) && is_array($old) ? $old : [];
 $csrfToken = isset($csrfToken) && is_string($csrfToken)
     ? $csrfToken
     : '';
+
+$googleMapsKey = isset($appConfig) && is_array($appConfig)
+    ? trim((string) ($appConfig['google_maps_api_key'] ?? ''))
+    : '';
+
+if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
+    $googleMapsKey = '';
+}
 ?>
 
 <!DOCTYPE html>
@@ -40,16 +49,25 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
         ) ?>"
     >
 
+
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars($basePath . '/assets/css/auth/register-public.css', ENT_QUOTES, 'UTF-8') ?>">
+
 </head>
 
 <body>
 <main class="registration-page public-registration-page">
+
     <section class="registration-card">
+
+        <!-- LEFT SIDE: BASIC REGISTRATION DETAILS -->
         <div class="registration-form-panel">
+
             <header class="registration-heading">
                 <a class="back-link" href="<?= htmlspecialchars($basePath . '/register', ENT_QUOTES, 'UTF-8') ?>"><span aria-hidden="true">←</span> Back</a>
 
                 <h1>Create Your Profile</h1>
+
             </header>
 
             <?php if (!empty($errors['general'])): ?>
@@ -62,8 +80,14 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                 </p>
             <?php endif; ?>
 
+            <!--
+                The form contains the basic registration fields.
+                Location fields and submit button are associated
+                with this form using the HTML form attribute.
+            -->
             <form
                 class="registration-form"
+                id="public-registration-form"
                 action="<?= htmlspecialchars(
                     $basePath . '/register/public',
                     ENT_QUOTES,
@@ -71,6 +95,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                 ) ?>"
                 method="post"
             >
+
                 <input
                     type="hidden"
                     name="_csrf_token"
@@ -81,6 +106,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     ) ?>"
                 >
 
+                <!-- FIRST NAME -->
                 <div class="form-group">
                     <label for="first-name">First Name</label>
 
@@ -110,6 +136,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     <?php endif; ?>
                 </div>
 
+                <!-- LAST NAME -->
                 <div class="form-group">
                     <label for="last-name">Last Name</label>
 
@@ -139,6 +166,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     <?php endif; ?>
                 </div>
 
+                <!-- CONTACT NUMBER -->
                 <div class="form-group">
                     <label for="contact-number">Contact Number</label>
 
@@ -169,6 +197,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     <?php endif; ?>
                 </div>
 
+                <!-- EMAIL -->
                 <div class="form-group">
                     <label for="public-email">Email</label>
 
@@ -197,6 +226,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     <?php endif; ?>
                 </div>
 
+                <!-- PASSWORD -->
                 <div class="form-group">
                     <label for="public-password">Password</label>
 
@@ -222,6 +252,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     <?php endif; ?>
                 </div>
 
+                <!-- CONFIRM PASSWORD -->
                 <div class="form-group">
                     <label for="public-password-confirmation">
                         Confirm Password
@@ -249,6 +280,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     <?php endif; ?>
                 </div>
 
+                <!-- POSTAL CODE -->
                 <div class="form-group">
                     <label for="postal-code">Postal Code</label>
 
@@ -265,18 +297,8 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                             Select your area
                         </option>
 
-                        <?php
-                        $postalAreas = [
-                            'Wellawatte' => '11100',
-                            'Rajagiriya' => '10800',
-                            'Narahenpita' => '10600',
-                            'Kollupitiya' => '10500',
-                            'Borella' => '00800',
-                            'Cinnamon Gardens' => '00700',
-                        ];
-                        ?>
-
-                        <?php foreach ($postalAreas as $areaName => $areaCode): ?>
+                        <?php foreach ($postalAreas as $area): ?>
+                            <?php $areaCode = (string) $area['postal_code']; ?>
                             <option
                                 value="<?= htmlspecialchars(
                                     $areaCode,
@@ -288,7 +310,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                                     : '' ?>
                             >
                                 <?= htmlspecialchars(
-                                    $areaName . ' — ' . $areaCode,
+                                    $area['area_name'] . ' — ' . $areaCode,
                                     ENT_QUOTES,
                                     'UTF-8'
                                 ) ?>
@@ -307,6 +329,58 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     <?php endif; ?>
                 </div>
 
+            </form>
+
+        </div>
+
+        <!-- KEEP THE EXISTING LEAF ARTWORK UNCHANGED -->
+        <div class="leaf-artwork" aria-hidden="true">
+            <img
+                src="<?= htmlspecialchars(
+                    $basePath . '/assets/images/registration-leaf.svg',
+                    ENT_QUOTES,
+                    'UTF-8'
+                ) ?>"
+                alt=""
+                class="registration-leaf-image"
+                draggable="false"
+            >
+        </div>
+
+        <!-- RIGHT SIDE: BRANDING AND LOCATION -->
+        <aside class="registration-brand-panel">
+
+            <!-- EXISTING BRANDING -->
+            <div class="brand-content">
+
+                <div class="brand-logo-row">
+                    <img
+                        src="<?= htmlspecialchars(
+                            $basePath . '/assets/images/ecolot-logo.png',
+                            ENT_QUOTES,
+                            'UTF-8'
+                        ) ?>"
+                        alt="EcoLot LK"
+                        class="brand-logo"
+                    >
+                </div>
+
+                <h2>
+                    Welcome To<br>
+                    <span class="brand-name">EcoLotLK</span>
+                </h2>
+
+                <p>
+                    Be a part of EcoLot LK! Create your account
+                    to start your journey with us...
+                </p>
+
+            </div>
+
+            <!-- LOCATION SECTION -->
+            <div class="public-location-panel">
+
+                <!-- ADDRESS -->
                 <div class="form-group">
                     <label for="address">Address</label>
 
@@ -314,6 +388,7 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                         type="text"
                         id="address"
                         name="address"
+                        form="public-registration-form"
                         placeholder="Enter your address"
                         autocomplete="street-address"
                         maxlength="500"
@@ -336,21 +411,155 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
                     <?php endif; ?>
                 </div>
 
+                <!-- MAP -->
+                <div class="form-group map-group">
+
+                    <p>Confirm your location</p>
+
+                    <?php if ($googleMapsKey !== ''): ?>
+
+                        <div id="map-controls">
+
+                            <div class="map-actions">
+                                <button
+                                    type="button"
+                                    id="use-my-location-btn"
+                                    class="map-btn map-btn-secondary"
+                                    disabled
+                                >
+                                    Use my current location
+                                </button>
+                            </div>
+
+                            <div
+                                id="location-map"
+                                data-map-src="https://maps.googleapis.com/maps/api/js?key=<?= rawurlencode($googleMapsKey) ?>&amp;loading=async&amp;v=weekly&amp;callback=initEcoLotMap"
+                                class="location-map"
+                                aria-label="Map for selecting your exact location"
+                            ></div>
+
+                        </div>
+
+                        <button type="button" id="retry-map" class="map-btn map-btn-secondary" hidden>
+                            Retry map
+                        </button>
+                    <?php endif; ?>
+
+                    <!-- MANUAL COORDINATES -->
+                    <div id="manual-coordinates">
+
+                        <p>
+                            Enter your location coordinates below.
+                        </p>
+
+                        <div class="form-group">
+                            <label for="latitude">Latitude</label>
+
+                            <input
+                                type="number"
+                                id="latitude"
+                                name="latitude"
+                                form="public-registration-form"
+                                step="any"
+                                placeholder="Example: 6.9271"
+                                value="<?= htmlspecialchars(
+                                    $old['latitude'] ?? '',
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
+                            >
+                        </div>
+
+                        <div class="form-group">
+                            <label for="longitude">Longitude</label>
+
+                            <input
+                                type="number"
+                                id="longitude"
+                                name="longitude"
+                                form="public-registration-form"
+                                step="any"
+                                placeholder="Example: 79.8612"
+                                value="<?= htmlspecialchars(
+                                    $old['longitude'] ?? '',
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
+                            >
+                        </div>
+
+                    </div>
+
+                    <p
+                        id="location-status"
+                        class="map-status"
+                        aria-live="polite"
+                    ></p>
+               
+
+                    <?php foreach (['latitude', 'longitude'] as $mapField): ?>
+                        <?php if (!empty($errors[$mapField])): ?>
+                            <p class="registration-group-error" role="alert">
+                                <?= htmlspecialchars(
+                                    $errors[$mapField][0],
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>
+                            </p>
+                            <?php break; ?>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+
+
+                </div>
+
+                <!-- SUBMIT BUTTON AND LINKS -->
+ 
                 <div class="form-submit-area">
+
                     <button
                         type="submit"
+                        form="public-registration-form"
                         class="create-profile-btn"
                     >
                         Create Profile
                     </button>
 
-                    <p class="login-text">Already have an account? <a href="<?= htmlspecialchars($basePath . '/login', ENT_QUOTES, 'UTF-8') ?>">Sign In</a></p>
-                </div>
-            </form>
-        </div>
+                    <p class="workflow-link">
+                        Registering a recycling company?
 
-        <?php require __DIR__ . '/brand-panel.php'; ?>
+                        <a
+                            href="<?= htmlspecialchars(
+                                $basePath . '/register/recycler',
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>"
+                        >
+                            Register here
+                        </a>
+                    </p>
+
+                    <p class="login-text">
+                        I already have an account,
+
+                        <a
+                            href="<?= htmlspecialchars(
+                                $basePath . '/login',
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>"
+                        >
+                            log in
+                        </a>
+                    </p>
+
+                </div>
+
+            </div>
+
+        </aside>
     </section>
+
 </main>
 
 <script
@@ -360,5 +569,6 @@ $csrfToken = isset($csrfToken) && is_string($csrfToken)
         'UTF-8'
     ) ?>"
 ></script>
+
 </body>
 </html>
