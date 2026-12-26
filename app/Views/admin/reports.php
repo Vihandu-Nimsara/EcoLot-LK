@@ -4,10 +4,15 @@ $statusLabel = static fn (string $value): string => match ($value) {
     'WINNING' => 'Won', 'UNRECORDED' => 'Not recorded',
     default => ucwords(strtolower(str_replace('_', ' ', $value))),
 };
+$numericColumns = [
+    'Quantity', 'Actual kg', 'Verified kg', 'Missing weights', 'Attempts', 'Collected or partial',
+    'E-Lots', 'Bids', 'Awards', 'Awarded value (LKR)', 'Approved categories', 'Pending renewals',
+    'Pending changes', 'Completed handovers',
+];
 $url = $basePath . '/admin/reports';
-$dateQuery = $range && $range->preset !== 'all'
-    ? ['period' => $range->preset, 'from' => $range->from, 'to' => $range->to] : [];
-$links = array_filter(array_replace($dateQuery, $filters, ['tab' => $tab]), static fn ($value): bool => $value !== '');
+$tabs = AdminReport::TABS;
+$reportTitle = 'Reports & Analytics';
+$description = 'Monitor e-waste collection, verification, recycling and system activity.';
 $captions = [
     'overview' => 'Requests use submission date, verification weight uses schedule verification date, awards use decision date, and completed handover events use handover date.',
     'collections' => 'Date filters apply to pickup attempts. The verified weight is the portion currently verified. Category applies to item measures only.',
@@ -17,16 +22,10 @@ $captions = [
 ];
 ?>
 <section class="admin-reports-page reports-workspace">
-    <header class="reports-page-header">
-        <div><h1>Reports &amp; Analytics</h1><h2 class="report-section-title"><?= $escape(AdminReport::TABS[$tab]) ?></h2><p><?= $escape($captions[$tab]) ?></p></div>
-        <button type="button" class="print-report-btn report-controls workspace-neutral-action" data-print-report>Print report</button>
-    </header>
-    <nav class="report-tabs report-controls workspace-tabs" aria-label="Report sections">
-        <?php foreach (AdminReport::TABS as $key => $label): ?>
-            <a href="<?= $escape($url . '?' . http_build_query(['tab' => $key] + ($key === 'recyclers' ? [] : $dateQuery))) ?>"
-                <?= $key === $tab ? 'aria-current="page"' : '' ?>><?= $escape($label) ?></a>
-        <?php endforeach; ?>
-    </nav>
+    <?php
+    require APP_ROOT . '/app/Views/common/report-header.php';
+    $links = array_filter(array_replace($dateQuery, $filters, ['tab' => $tab]), static fn ($value): bool => $value !== '');
+    ?>
     <?php if ($tab !== 'recyclers'): ?>
     <form method="get" action="<?= $escape($url) ?>" class="report-filters report-controls">
         <input type="hidden" name="tab" value="<?= $escape($tab) ?>">
@@ -48,31 +47,51 @@ $captions = [
             <label>Action code <input name="action" maxlength="100" value="<?= $escape($filters['action']) ?>"></label>
             <label>Action, entity or reference <input type="search" name="q" maxlength="100" value="<?= $escape($filters['q']) ?>"></label>
         <?php endif; ?>
-        <button class="action-btn approve-btn" type="submit">Apply filters</button>
+        <button type="submit" class="primary-action-btn">Apply Filters</button>
     </form>
     <?php endif; ?>
     <?php if ($error): ?>
         <p role="alert"><?= $escape($error) ?></p>
     <?php elseif ($report): ?>
-        <p class="report-scope"><?= $range->preset === 'all' ? 'All time' : $escape($range->from . ' to ' . $range->to . ' (SLT, inclusive)') ?></p>
-        <?php if (!empty($report['cards'])): ?>
-        <dl class="report-metrics">
-            <?php foreach ($report['cards'] as $label => $value): ?>
-                <div><dt><?= $escape($label) ?></dt><dd><?= $escape($value) ?></dd></div>
+        <?php if (!empty($report['cards'])):
+            $metrics = $report['cards'];
+            $icons = [
+                'Submitted pickup requests' => 'clipboard', 'Verified collected weight (kg)' => 'scale',
+                'Verified items missing weight' => 'box', 'E-Lots awarded' => 'award', 'Completed handover events' => 'handover',
+            ];
+            require APP_ROOT . '/app/Views/common/report-metrics.php';
+        endif; ?>
+        <p class="report-scope">
+            <strong><?= $range->preset === 'all' ? 'All time' : $escape($range->from . ' to ' . $range->to . ' (SLT, inclusive)') ?></strong>
+            <?= $escape($captions[$tab]) ?>
+            <?php foreach ($filters as $key => $value): ?>
+                <?php if ($value !== '' && !($key === 'page' && $value === 1)): ?>
+                    · <?= $escape($key === 'q' ? 'Search' : ucfirst($key)) ?>: <?= $escape($filterOptions[$key][$value] ?? $value) ?>
+                <?php endif; ?>
             <?php endforeach; ?>
-        </dl>
-        <?php endif; ?>
+        </p>
         <?php foreach ($report['charts'] ?? [] as $title => $rows): ?>
             <section class="report-card"><h2><?= $escape($title) ?></h2>
                 <?php if (!$rows): ?><p class="report-empty">No records in this period.</p><?php else: ?>
-                <ul class="report-bars">
-                    <?php $maximum = max(array_map(static fn (array $row): int => (int) $row['total'], $rows)); ?>
-                    <?php foreach ($rows as $row): ?>
-                        <li><span><?= $escape(isset($row['status']) ? $statusLabel($row['status']) : $row['month']) ?></span>
-                            <meter aria-hidden="true" min="0" max="<?= max(1, $maximum) ?>" value="<?= (int) $row['total'] ?>"></meter>
-                            <strong><?= (int) $row['total'] ?></strong></li>
-                    <?php endforeach; ?>
-                </ul>
+                <div class="report-table-wrapper" tabindex="0" aria-label="<?= $escape($title) ?>">
+                    <table class="report-table cohort-table">
+                        <thead><tr>
+                            <th scope="col"><?= isset($rows[0]['status']) ? 'Status' : 'Month' ?></th>
+                            <th scope="col" class="report-number"><?= isset($rows[0]['status']) ? 'Request count' : 'Attempts' ?></th>
+                            <th scope="col">Relative to highest count</th>
+                        </tr></thead>
+                        <tbody>
+                        <?php $maximum = max(1, max(array_column($rows, 'total'))); ?>
+                        <?php foreach ($rows as $row): ?>
+                            <tr>
+                                <td><?= $escape(isset($row['status']) ? $statusLabel($row['status']) : $row['month']) ?></td>
+                                <td class="report-number"><?= (int) $row['total'] ?></td>
+                                <td><meter aria-hidden="true" min="0" max="<?= $maximum ?>" value="<?= (int) $row['total'] ?>"></meter></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
                 <?php endif; ?>
             </section>
         <?php endforeach; ?>
@@ -81,9 +100,15 @@ $captions = [
                 <?php if (!$rows): ?><p class="report-empty">No matching records.</p><?php else: ?>
                 <div class="report-table-wrapper" tabindex="0" aria-label="<?= $escape($title) ?>">
                     <table class="report-table<?= $tab === 'recyclers' ? ' recycler-register-table' : '' ?>">
-                        <thead><tr><?php foreach ($columns as $column): ?><th scope="col"><?= $escape($column) ?></th><?php endforeach; ?></tr></thead>
+                        <?php $numeric = array_intersect($columns, $numericColumns); ?>
+                        <thead><tr>
+                            <?php foreach ($columns as $index => $column): ?>
+                                <th scope="col"<?= isset($numeric[$index]) ? ' class="report-number"' : '' ?>><?= $escape($column) ?></th>
+                            <?php endforeach; ?>
+                        </tr></thead>
                         <tbody><?php foreach ($rows as $row): ?><tr>
-                            <?php foreach (array_values($row) as $index => $value): ?><td><?php
+                            <?php foreach (array_values($row) as $index => $value): ?>
+                            <td<?= isset($numeric[$index]) ? ' class="report-number"' : '' ?>><?php
                                 $scale = match ($columns[$index]) { 'Actual kg', 'Verified kg' => 3, 'Awarded value (LKR)' => 2, default => null };
                                 $column = $columns[$index];
                                 if ($value !== null && preg_match('/status|^registration$|^account$|^licence(?: state)?$/i', $column)

@@ -623,7 +623,8 @@ html:has(> :is(.admin-app, .recycler-app)) { scrollbar-gutter: stable; }
         background: white;
     }
     .page-content table { width: 100%; border-collapse: collapse; font-size: .875rem; }
-    .page-content table thead th {
+    .page-content table thead th,
+    .page-content .reports-workspace table thead th {
         padding: 13px 14px;
         background: #eff7f2;
         color: #28583e;
@@ -633,14 +634,16 @@ html:has(> :is(.admin-app, .recycler-app)) { scrollbar-gutter: stable; }
         letter-spacing: .025em;
         text-transform: uppercase;
     }
-    .page-content table tbody td {
+    .page-content table tbody td,
+    .page-content .reports-workspace table tbody td {
         padding: 14px;
         border-bottom: 1px solid #e5eee8;
         vertical-align: middle;
         font-size: .875rem;
         line-height: 1.45;
     }
-    .page-content table tbody tr:last-child td { border-bottom: 0; }
+    .page-content table tbody tr:last-child td,
+    .page-content .reports-workspace table tbody tr:last-child td { border-bottom: 0; }
     .page-content table tbody tr:hover { background: #f7fbf8; }
     .page-content :is(time, .table-date, .currency) { font-variant-numeric: tabular-nums; }
     .page-content .table-date .table-secondary-text { display: block; }

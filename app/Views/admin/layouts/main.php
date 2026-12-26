@@ -33,6 +33,9 @@ $themeVersion = Asset::version('css/admin/theme.css');
     <link rel="stylesheet" href="<?= $assetBase ?>/css/typography.css">
     <link rel="stylesheet" href="<?= $assetBase ?>/css/admin/theme.css?v=<?= $themeVersion ?>">
     <link rel="stylesheet" href="<?= $assetBase ?>/css/workspace.css?v=<?= Asset::version('css/workspace.css') ?>">
+    <?php if (($currentPage ?? '') === 'reports'): ?>
+        <link rel="stylesheet" href="<?= $assetBase ?>/css/reports.css?v=<?= Asset::version('css/reports.css') ?>">
+    <?php endif; ?>
 </head>
 
 <body class="admin-app">

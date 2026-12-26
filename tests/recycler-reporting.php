@@ -57,6 +57,11 @@ try {
             $assert($data['compliance']['verification_status'] === 'PENDING' && $data['compliance']['valid_license_expiry'] === null, 'Empty owner compliance does not borrow verified competitor data');
             $assert(str_contains($html, '0 Approved') && (str_contains($html, 'No current valid licence') || str_contains($html, 'No current valid license')), 'Dashboard empty states rendered');
         } else {
+            $_GET = ['tab' => 'bids'];
+            [, $html] = $page('reports');
+            $_GET = ['tab' => 'awards'];
+            $html .= $page('reports')[1];
+            $_GET = [];
             $assert(str_contains($html, 'You have not placed any bids.') && str_contains($html, 'You have no awarded E-Lots.'), 'Reports empty states rendered');
         }
     }
@@ -133,7 +138,17 @@ try {
             $assert($data['dashboardProfile']['company_name'] === 'Owner <Recovery>' && str_contains($html, 'Owner &lt;Recovery&gt;'), 'Dashboard escaped owner identity');
             $assert($xpath->query('//table')->length === 2, 'Dashboard contains only recent bids and awards tables');
         } else {
-            foreach (['Total Bids' => 9, 'Won Bids' => 6, 'Lost Bids' => 1, 'Withdrawn Bids' => 1, 'Awaiting Handover' => 2] as $label => $count) $assert(str_contains($html, $label . '</span><strong>' . $count . '</strong>'), 'Rendered report ' . $label);
+            foreach (['Total Bids' => 9, 'Awarded E-Lots' => 6, 'Completed handovers' => 1, 'Awaiting Handover' => 2] as $label => $count) $assert(str_contains($html, $label . '</span><strong>' . $count . '</strong>'), 'Rendered report ' . $label);
+            foreach (['Submitted Bids' => 1, 'Won Bids' => 6, 'Lost Bids' => 1, 'Withdrawn Bids' => 1] as $label => $count) {
+                $assert(str_contains($html, $label . '</td><td>' . $count . '</td>'), 'Operational summary ' . $label);
+            }
+            $_GET = ['tab' => 'bids'];
+            [, $bidsHtml] = $page('reports');
+            $assert(str_contains($bidsHtml, '85.7%') && str_contains($bidsHtml, 'Recent Bid Activity')
+                && !str_contains($bidsHtml, 'Recent E-Lot Activity'), 'Bid activity and win rate');
+            $_GET = ['tab' => 'awards'];
+            [, $html] = $page('reports');
+            $_GET = [];
             $assert(str_contains($html, 'Cancelled') && str_contains($html, 'Not recorded'), 'Cancelled and missing handovers rendered honestly');
             $assert(!str_contains($html, '/recycler/awarded-e-lot/' . $f['lot'] . '"'), 'Competitor award link absent');
         }
