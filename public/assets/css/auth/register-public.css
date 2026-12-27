@@ -1,246 +1,75 @@
-/* Public registration location integration. Shared styles take precedence. */
-@layer public-registration-map {
+/* Public Registration + Map Location.
+   Keep the shared registration design; scope all extra styles to this page. */
 
-/* =========================================================
-   PUBLIC REGISTRATION PAGE
-   ========================================================= */
-
-/* Keep the shared registration layout and styling. */
-
-.public-registration-page .registration-form {
-    border-radius: 9px;
+.public-registration-page .registration-card {
+    grid-template-rows: auto auto;
 }
 
-/* =========================================================
-   DESKTOP LAYOUT
-   Location section appears below the branding.
-   Leaf artwork positioning is intentionally not modified.
-   ========================================================= */
-
-@media (min-width: 821px) {
-
-    .public-registration-page .registration-brand-panel {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-start;
-        height: 100%;
-    }
-
-    .public-registration-page .brand-content {
-        width: 100%;
-    }
-
-    
+/* The shared brand/leaf occupy the first row. The location step uses a
+   separate full-width second row instead of inheriting brand typography. */
 .public-registration-page .public-location-panel {
     position: relative;
     z-index: 2;
-    width: 100%;
-    margin-top: 55px;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0;
+    padding: 28px 48px 40px;
+    background: rgba(255, 255, 255, 0.90);
+    border-top: 1px solid #e2f2e8;
 }
 
-
-    .public-registration-page .public-location-panel .form-group {
-        margin-bottom: 13px;
-    }
-
-    .public-registration-page .public-location-panel .form-group input {
-        width: 100%;
-        box-sizing: border-box;
-    }
-
-    .public-registration-page .public-location-panel .location-map {
-        height: 210px;
-    }
-
-    .public-registration-page .public-location-panel .map-group > p:first-child {
-        margin-bottom: 10px;
-    }
-
-    .public-registration-page .public-location-panel .form-submit-area {
-        margin-top: 14px;
-    }
-
-    .public-registration-page .public-location-panel .create-profile-btn {
-        width: 100%;
-    }
-
-    .public-registration-page .public-location-panel .workflow-link,
-    .public-registration-page .public-location-panel .login-text {
-        text-align: center;
-    }
-
-    .public-registration-page .public-location-panel #manual-coordinates {
-        margin-top: 12px;
-    }
-
-    .public-registration-page .public-location-panel #manual-coordinates .form-group {
-        margin-bottom: 10px;
-    }
+.public-registration-page .public-location-panel h2 {
+    margin: 0 0 22px;
+    color: var(--eco-green-900);
+    font-family: "Exo 2", sans-serif;
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1.25;
 }
 
-/* =========================================================
-   SMALL SCREEN LAYOUT
-   ========================================================= */
-
-@media (max-width: 820px) {
-
-    .public-registration-page {
-        align-items: flex-start;
-        padding: 18px 12px;
-    }
-
-    .public-registration-page .registration-card {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto auto;
-        width: min(620px, 100%);
-        min-height: 0;
-        border-radius: 18px;
-    }
-
-    .public-registration-page .registration-form-panel {
-        grid-column: 1;
-        grid-row: 2;
-        padding: 38px 22px 42px;
-    }
-
-    .public-registration-page .registration-heading h1 {
-        margin-bottom: 20px;
-        font-size: 2.1rem;
-    }
-
-    .public-registration-page .registration-form {
-        max-width: 100%;
-    }
-
-    .public-registration-page .form-group input,
-    .public-registration-page .form-group select {
-        height: 55px;
-    }
-
-    .public-registration-page .create-profile-btn {
-        width: 100%;
-    }
-
-    .public-registration-page .leaf-artwork,
-    .public-registration-page .registration-brand-panel {
-        grid-column: 1;
-        grid-row: 1;
-    }
-
-    .public-registration-page .leaf-artwork {
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        opacity: 0.38;
-    }
-
-    .public-registration-page .registration-brand-panel {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-start;
-        min-height: 0;
-        height: auto;
-        padding: 25px 24px 30px;
-    }
-
-    .public-registration-page .registration-leaf-image {
-        top: -48px;
-        right: -70px;
-        left: auto;
-        width: 72%;
-        min-width: 330px;
-        height: auto;
-        object-fit: fill;
-    }
-
-    .public-registration-page .brand-content {
-        width: min(390px, 100%);
-        text-align: center;
-        transform: none;
-    }
-
-    .public-registration-page .brand-logo {
-        width: clamp(118px, 18vw, 136px);
-        height: auto;
-    }
-
-    .public-registration-page .brand-content h2 {
-        margin-top: 8px;
-        font-size: clamp(1.55rem, 4vw, 1.75rem);
-    }
-
-    .public-registration-page .brand-content p {
-        margin-top: 8px;
-        line-height: 1.4;
-        text-align: center;
-    }
-
-    /* Location section on mobile */
-
-    .public-registration-page .public-location-panel {
-        position: relative;
-        z-index: 2;
-        width: min(440px, 100%);
-        margin-top: 22px;
-    }
-
-    .public-registration-page .public-location-panel .form-group {
-        margin-bottom: 13px;
-        text-align: left;
-    }
-
-    .public-registration-page .public-location-panel .form-group input {
-        width: 100%;
-        box-sizing: border-box;
-    }
-
-    .public-registration-page .public-location-panel .location-map {
-        height: 240px;
-    }
-
-    .public-registration-page .public-location-panel .create-profile-btn {
-        width: 100%;
-    }
-
-    .public-registration-page .public-location-panel .workflow-link,
-    .public-registration-page .public-location-panel .login-text {
-        text-align: center;
-    }
+.public-registration-page .public-location-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
 }
 
-/* =========================================================
-   SMALL MOBILE SCREENS
-   ========================================================= */
-
-@media (max-width: 420px) {
-
-    .public-registration-page .workflow-link,
-    .public-registration-page .login-text {
-        font-size: 0.78rem;
-    }
-
-    .public-registration-page .registration-form-panel {
-        padding: 32px 17px 36px;
-    }
-
-    .public-registration-page .registration-heading h1 {
-        font-size: 1.9rem;
-    }
-
-    .public-registration-page .registration-brand-panel {
-        padding-inline: 18px;
-    }
+.public-registration-page .public-location-fields > .form-group {
+    min-width: 0;
+    margin-bottom: 0;
 }
 
-/* =========================================================
-   MAP LOCATION PICKER
-   ========================================================= */
+.public-registration-page .map-group > p:first-child {
+    margin: 0 0 8px;
+    color: var(--eco-text);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.public-registration-page #manual-coordinates {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.public-registration-page #manual-coordinates > p {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--eco-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.public-registration-page #manual-coordinates .form-group {
+    min-width: 0;
+    margin: 0;
+}
 
 .public-registration-page .location-map {
     width: 100%;
-    height: 280px;
+    height: 230px;
     border: 1px solid var(--eco-input-border);
     border-radius: 9px;
     isolation: isolate;
@@ -249,17 +78,19 @@
 
 .public-registration-page .map-actions {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 
-
 .public-registration-page .map-btn {
-    padding: 0 18px;
-    height: 58px;
-    color: #FFFFFF;
-    background: var(--eco-green-500);
-    border: 0;
+    min-height: 40px;
+    padding: 8px 16px;
+    color: var(--eco-green-800);
+    background: #fff;
+    border: 1px solid var(--eco-green-600);
     border-radius: 9px;
-    font: inherit;
+    font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
 }
@@ -269,33 +100,71 @@
     cursor: wait;
 }
 
-
-.public-registration-page .map-btn-secondary {
-    height: 40px;
-    color: var(--eco-green-500);
-    background: #FFFFFF;
-    border: 1px solid var(--eco-green-500);
-    font-size: 0.875rem;
-}
-
 .public-registration-page .map-status {
-    margin: 0;
-    color: #555555;
+    margin: 8px 0 0;
+    color: var(--eco-muted);
     font-size: 0.8125rem;
+    line-height: 1.5;
 }
 
 .public-registration-page .map-status.is-error {
-    color: #B42318;
+    color: #b42318;
+}
+
+.public-registration-page .public-location-panel .form-submit-area {
+    margin: 24px auto 0;
+    max-width: 390px;
+}
+
+.public-registration-page .workflow-link {
+    margin: 12px 0 0;
+    color: var(--eco-text);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.public-registration-page .workflow-link a {
+    color: var(--eco-green-800);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.public-registration-page .workflow-link a:hover {
+    color: var(--eco-green-600);
+}
+
+/* JS manages the map and manual-coordinate fallback using hidden. */
+.public-registration-page #retry-map[hidden],
+.public-registration-page #manual-coordinates[hidden],
+.public-registration-page #map-controls[hidden] {
+    display: none !important;
 }
 
 @media (max-width: 820px) {
-
-    .public-registration-page .map-btn {
-        height: 55px;
+    .public-registration-page .registration-card {
+        grid-template-rows: auto auto auto;
     }
 
-    .public-registration-page .map-btn-secondary {
-        height: 40px;
+    .public-registration-page .registration-form-panel {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .public-registration-page .public-location-panel {
+        grid-column: 1;
+        grid-row: 3;
+        padding: 26px clamp(16px, 5vw, 32px) 32px;
+    }
+
+    .public-registration-page .public-location-fields {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+
+    .public-registration-page .public-location-panel h2 {
+        font-size: 1.3rem;
     }
 
     .public-registration-page .location-map {
@@ -303,9 +172,8 @@
     }
 }
 
-.public-registration-page #retry-map[hidden],
-.public-registration-page #manual-coordinates[hidden],
-.public-registration-page #map-controls[hidden] {
-    display: none !important;
-}
+@media (max-width: 420px) {
+    .public-registration-page #manual-coordinates {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
