@@ -32,74 +32,7 @@
 
     grid-template-columns: repeat(4, minmax(0, 1fr));
 
-    gap: 16px;
-}
-
-
-.stat-card {
-    display: flex;
-    align-items: center;
-
-    gap: 16px;
-}
-
-
-.stat-info {
-    min-width: 0;
-}
-
-
-.stat-info > span {
-    display: block;
-
-    color: var(--admin-muted);
-
-    font-size: 0.8125rem;
-    font-weight: 500;
-    line-height: 1.35;
-}
-
-
-.stat-value {
-    display: block;
-
-    margin-top: 7px;
-
-    color: var(--admin-green-800);
-
-    font-family: "Exo 2", sans-serif;
-    font-size: clamp(1.625rem, 2.5vw, 1.875rem);
-    font-weight: 700;
-    line-height: 1;
-}
-
-
-/* =========================================================
-   STAT ICONS
-========================================================= */
-
-.stat-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    flex-shrink: 0;
-
-    width: 50px;
-    height: 50px;
-
-    border-radius: 14px;
-
-    font-family:
-        "Apple Color Emoji",
-        "Segoe UI Emoji",
-        "Noto Color Emoji",
-        sans-serif;
-
-    font-size: 1.45rem;
-    line-height: 1;
-
-    user-select: none;
+    gap: 14px;
 }
 
 
@@ -447,14 +380,6 @@
     }
 
 
-    .stat-icon {
-        width: 46px;
-        height: 46px;
-
-        border-radius: 12px;
-
-        font-size: 1.3rem;
-    }
 
 
     .dashboard-secondary-grid {
@@ -769,10 +694,6 @@
     align-content: stretch;
 }
 
-.dashboard-top-grid .stat-card {
-    min-width: 0;
-}
-
 /* The user-role chart lives next to the KPIs, rather than below all panels. */
 .dashboard-top-grid .system-overview-panel {
     grid-column: auto;
@@ -817,59 +738,6 @@
     .dashboard-top-grid .stats-grid {
         grid-template-columns: minmax(0, 1fr);
     }
-}
-
-/* =========================================================
-   ADMIN DASHBOARD — KPI AND OVERVIEW PRESENTATION POLISH
-   Scope: top grid only. Keeps the existing icons, palette and data.
-========================================================= */
-.dashboard-top-grid .stat-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    min-height: 148px;
-    padding: 21px 22px;
-    gap: 0;
-}
-
-.dashboard-top-grid .stat-icon {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    /* Intentionally retain the existing icon artwork and background colors. */
-}
-
-.dashboard-top-grid .stat-info {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    width: 100%;
-    min-width: 0;
-}
-
-.dashboard-top-grid .stat-info > span {
-    max-width: calc(100% - 64px);
-    font-size: 0.875rem;
-    font-weight: 600;
-    line-height: 1.4;
-}
-
-.dashboard-top-grid .stat-value {
-    margin-top: 13px;
-    font-size: clamp(2rem, 2.3vw, 2.375rem);
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-}
-
-.dashboard-top-grid .stat-detail {
-    display: block;
-    margin-top: 7px;
-    color: var(--admin-muted);
-    font-size: 0.75rem;
-    font-weight: 400;
-    line-height: 1.4;
 }
 
 .dashboard-top-grid .system-overview-panel {
@@ -927,16 +795,6 @@
 }
 
 @media (max-width: 560px) {
-    .dashboard-top-grid .stat-card {
-        min-height: 130px;
-        padding: 18px;
-    }
-
-    .dashboard-top-grid .stat-icon {
-        top: 18px;
-        right: 18px;
-    }
-
     .dashboard-top-grid .system-overview-panel {
         padding: 22px;
     }
@@ -968,95 +826,3 @@
 .dashboard-top-grid .system-overview-panel .overview-legend li > strong {
     font-size: 16px;
 }
-
-/* Restore original Admin Dashboard horizontal stat cards */
-
-.dashboard-top-grid .stats-grid .stat-card {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 20px;
-    min-height: 150px;
-    padding: 24px 28px;
-    text-align: left;
-}
-
-/* Emoji container on the LEFT */
-.dashboard-top-grid .stats-grid .stat-icon {
-    position: static !important;
-    inset: auto !important;
-    transform: none !important;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    flex: 0 0 64px;
-    width: 64px;
-    height: 64px;
-    margin: 0;
-
-    font-size: 32px;
-    line-height: 1;
-    border-radius: 18px;
-}
-
-/* Title and number on the RIGHT */
-.dashboard-top-grid .stats-grid .stat-info {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    flex: 1;
-    gap: 6px;
-
-    width: auto;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-}
-
-.dashboard-top-grid .stats-grid .stat-info > span {
-    max-width: none;
-    font-size: 16px;
-    font-weight: 500;
-    line-height: 1.35;
-    color: #566d68;
-}
-
-.dashboard-top-grid .stats-grid .stat-value {
-    margin: 0;
-    font-size: 37px;
-    font-weight: 800;
-    line-height: 1.1;
-    color: #075b43;
-}
-
-.dashboard-top-grid .stats-grid .stat-detail {
-    display: none;
-}
-
-/* Responsive stat cards */
-@media (max-width: 1100px) {
-    .dashboard-top-grid .stats-grid .stat-card {
-        gap: 14px;
-        padding: 18px;
-    }
-
-    .dashboard-top-grid .stats-grid .stat-icon {
-        flex-basis: 56px;
-        width: 56px;
-        height: 56px;
-        font-size: 28px;
-    }
-
-    .dashboard-top-grid .stats-grid .stat-info > span {
-        font-size: 14px;
-    }
-
-    .dashboard-top-grid .stats-grid .stat-value {
-        font-size: 32px;
-    }
-}
-

@@ -49,14 +49,10 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
         ) ?>"
     >
 
-    <link
-        rel="stylesheet"
-        href="<?= htmlspecialchars(
-            $basePath . '/assets/css/auth/register-public.css',
-            ENT_QUOTES,
-            'UTF-8'
-        ) ?>"
-    >
+
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars($basePath . '/assets/css/auth/register-public.css', ENT_QUOTES, 'UTF-8') ?>">
+
 </head>
 
 <body>
@@ -68,17 +64,7 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
         <div class="registration-form-panel">
 
             <header class="registration-heading">
-
-                <a
-                    class="back-link"
-                    href="<?= htmlspecialchars(
-                        $basePath . '/register',
-                        ENT_QUOTES,
-                        'UTF-8'
-                    ) ?>"
-                >
-                    ← Choose account type
-                </a>
+                <a class="back-link" href="<?= htmlspecialchars($basePath . '/register', ENT_QUOTES, 'UTF-8') ?>"><span aria-hidden="true">←</span> Back</a>
 
                 <h1>Create Your Profile</h1>
 
@@ -347,53 +333,12 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
 
         </div>
 
-        <!-- KEEP THE EXISTING LEAF ARTWORK UNCHANGED -->
-        <div class="leaf-artwork" aria-hidden="true">
-            <img
-                src="<?= htmlspecialchars(
-                    $basePath . '/assets/images/registration-leaf.svg',
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>"
-                alt=""
-                class="registration-leaf-image"
-                draggable="false"
-            >
-        </div>
+        <?php require __DIR__ . '/brand-panel.php'; ?>
 
-        <!-- RIGHT SIDE: BRANDING AND LOCATION -->
-        <aside class="registration-brand-panel">
-
-            <!-- EXISTING BRANDING -->
-            <div class="brand-content">
-
-                <div class="brand-logo-row">
-                    <img
-                        src="<?= htmlspecialchars(
-                            $basePath . '/assets/images/ecolot-logo.png',
-                            ENT_QUOTES,
-                            'UTF-8'
-                        ) ?>"
-                        alt="EcoLot LK"
-                        class="brand-logo"
-                    >
-                </div>
-
-                <h2>
-                    Welcome To<br>
-                    <span class="brand-name">EcoLotLK</span>
-                </h2>
-
-                <p>
-                    Be a part of EcoLot LK! Create your account
-                    to start your journey with us...
-                </p>
-
-            </div>
-
-            <!-- LOCATION SECTION -->
-            <div class="public-location-panel">
-
+        <!-- Public location fields remain associated with the main form. -->
+        <section class="public-location-panel" aria-labelledby="public-location-heading">
+            <h2 id="public-location-heading">Location details</h2>
+            <div class="public-location-fields">
                 <!-- ADDRESS -->
                 <div class="form-group">
                     <label for="address">Address</label>
@@ -526,57 +471,53 @@ if ($googleMapsKey === 'YOUR_GOOGLE_MAPS_KEY') {
 
 
                 </div>
-
-                <!-- SUBMIT BUTTON AND LINKS -->
- 
-                <div class="form-submit-area">
-
-                    <button
-                        type="submit"
-                        form="public-registration-form"
-                        class="create-profile-btn"
-                    >
-                        Create Profile
-                    </button>
-
-                    <p class="workflow-link">
-                        Registering a recycling company?
-
-                        <a
-                            href="<?= htmlspecialchars(
-                                $basePath . '/register/recycler',
-                                ENT_QUOTES,
-                                'UTF-8'
-                            ) ?>"
-                        >
-                            Register here
-                        </a>
-                    </p>
-
-                    <p class="login-text">
-                        I already have an account,
-
-                        <a
-                            href="<?= htmlspecialchars(
-                                $basePath . '/login',
-                                ENT_QUOTES,
-                                'UTF-8'
-                            ) ?>"
-                        >
-                            log in
-                        </a>
-                    </p>
-
-                </div>
-
             </div>
 
-        </aside>
+            <!-- SUBMIT BUTTON AND LINKS -->
+ 
+            <div class="form-submit-area">
 
+                <button
+                    type="submit"
+                    form="public-registration-form"
+                    class="create-profile-btn"
+                >
+                    Create Profile
+                </button>
+
+                <p class="workflow-link">
+                    Registering a recycling company?
+
+                    <a
+                        href="<?= htmlspecialchars(
+                            $basePath . '/register/recycler',
+                            ENT_QUOTES,
+                            'UTF-8'
+                        ) ?>"
+                    >
+                        Register here
+                    </a>
+                </p>
+
+                <p class="login-text">
+                    I already have an account,
+
+                    <a
+                        href="<?= htmlspecialchars(
+                            $basePath . '/login',
+                            ENT_QUOTES,
+                            'UTF-8'
+                        ) ?>"
+                    >
+                        log in
+                    </a>
+                </p>
+
+            </div>
+        </section>
     </section>
 
 </main>
-
 <script
     src="<?= htmlspecialchars(
         $basePath . '/assets/js/auth/register-public.js',

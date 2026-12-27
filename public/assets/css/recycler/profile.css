@@ -52,3 +52,15 @@
 .recycler-app .recycler-profile-page .profile-capability-form { margin-top:16px; }
 .recycler-app .recycler-profile-page .profile-capability-form :is(select,textarea) { box-sizing:border-box; width:100%; min-width:0; padding:11px 12px; border:1px solid var(--recycler-border); border-radius:8px; background:#fff; font:inherit; font-weight:400; }
 .recycler-app .recycler-profile-page .profile-capability-pending { margin-top:16px; padding-top:16px; border-top:1px solid var(--recycler-border); }
+
+.recycler-app .recycler-profile-page :is(.profile-edit-panel, .profile-licence-facts, .profile-permissions) { min-width: 0; }
+.recycler-app .recycler-profile-page .profile-edit-panel :is(input, select, textarea):not([type="checkbox"], [type="hidden"]) {
+    min-height: 44px;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.recycler-app .recycler-profile-page .profile-edit-panel :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--recycler-green-800);
+    outline-offset: 2px;
+}
+.recycler-app .recycler-profile-page .profile-edit-actions { flex-wrap: wrap; }

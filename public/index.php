@@ -23,4 +23,5 @@ $router = new Router((string) ($app['base_path'] ?? ''));
 $registerRoutes = require APP_ROOT . '/routes/web.php';
 $registerRoutes($router, $app);
 
+Auth::revalidateSession();
 $router->dispatch();

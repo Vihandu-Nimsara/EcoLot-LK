@@ -35,13 +35,9 @@ foreach (['Eligible E-Lots' => '♻️', 'Submitted Bids' => '⚒️', 'Awarded 
     $nodes = $xpath->query('//a[div[@class="stat-info"]/span[normalize-space()="' . $label . '"]]/div[@aria-hidden="true"]');
     $assert($nodes->length === 1 && trim($nodes->item(0)->textContent) === $emoji, 'Decorative KPI emoji: ' . $label);
 }
-foreach (['Compliance Overview' => '🛡️', 'Alerts & Updates' => '🔔', 'Recent Bids' => '📋', 'Recent Awards' => '🏆', 'Quick Actions' => '⚡'] as $label => $emoji) {
-    $nodes = $xpath->query('//h2[contains(., "' . $label . '")]/span[@aria-hidden="true"]');
-    $assert($nodes->length === 1 && trim($nodes->item(0)->textContent) === $emoji, 'Decorative heading emoji: ' . $label);
-}
-foreach (['Find Eligible E-Lots' => '♻️', 'View My Bids' => '⚒️', 'My Awards' => '🏆', 'My Profile' => '👤'] as $label => $emoji) {
-    $nodes = $xpath->query('//a[span[normalize-space()="' . $label . '"]]/span[@aria-hidden="true"]');
-    $assert($nodes->length === 1 && trim($nodes->item(0)->textContent) === $emoji, 'Decorative quick action emoji: ' . $label);
+$assert(!str_contains($html, 'Quick Actions'), 'No duplicate Quick Actions section');
+foreach (['Compliance Overview', 'Alerts & Updates', 'Recent Bids', 'Recent Awards'] as $label) {
+    $assert($xpath->query('//h2[normalize-space()="' . $label . '"]')->length === 1, 'Dashboard heading: ' . $label);
 }
 $assert(str_contains($html, 'All set!'), 'No warnings for current verified compliance');
 $assert(substr_count($html, '1 Approved') === 2, 'Only approved capabilities and activities counted');

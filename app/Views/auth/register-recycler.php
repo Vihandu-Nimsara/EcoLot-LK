@@ -31,7 +31,7 @@ $error = static fn (string $field): ?string => isset($errors[$field][0])
     <section class="registration-card recycler-registration-card">
         <div class="registration-form-panel">
             <header class="registration-heading">
-                <a class="back-link" href="<?= $escape($basePath . '/register') ?>">← Choose account type</a>
+                <a class="back-link" href="<?= htmlspecialchars($basePath . '/register', ENT_QUOTES, 'UTF-8') ?>"><span aria-hidden="true">←</span> Back</a>
                 <h1>Register Your Company</h1>
                 <p>Submit your company and existing CEA licence information for EcoLot verification.</p>
             </header>
@@ -62,7 +62,7 @@ $error = static fn (string $field): ?string => isset($errors[$field][0])
                     <legend><span>B</span> CEA Licence Information</legend>
                     <p class="section-helper">EcoLot records and verifies information from your existing CEA-issued licence; it does not issue the licence.</p>
                     <div class="recycler-form-grid">
-                        <label class="form-group recycler-field-wide"><span>Licence Type</span><input value="Scheduled Waste Management Licence (SWML)" readonly aria-readonly="true"></label>
+                        <label class="form-group recycler-field-wide"><span>Licence Type</span><output>Scheduled Waste Management Licence (SWML)</output></label>
                         <label class="form-group"><span>SWML Number</span><input type="text" name="swml_number" maxlength="100" value="<?= $escape($old['swml_number'] ?? '') ?>" required><?php if ($error('swml_number')): ?><small class="registration-group-error" role="alert"><?= $escape($error('swml_number')) ?></small><?php endif; ?></label>
                         <label class="form-group"><span>Expiry Date</span><input type="date" name="licence_expiry" value="<?= $escape($old['licence_expiry'] ?? '') ?>" required><?php if ($error('licence_expiry')): ?><small class="registration-group-error" role="alert"><?= $escape($error('licence_expiry')) ?></small><?php endif; ?></label>
                         <label class="form-group recycler-field-wide"><span>Upload CEA SWML Copy</span><input class="file-input" type="file" name="licence_copy" accept="application/pdf,.pdf" required><small>Upload a PDF copy of the existing CEA-issued Scheduled Waste Management Licence. Maximum 5 MB.</small><?php if ($error('licence_copy')): ?><small class="registration-group-error" role="alert"><?= $escape($error('licence_copy')) ?></small><?php endif; ?></label>
@@ -94,14 +94,12 @@ $error = static fn (string $field): ?string => isset($errors[$field][0])
 
                 <div class="form-submit-area">
                     <button type="submit" class="create-profile-btn">Submit for Verification</button>
-                    <p class="workflow-link">Registering as a public user? <a href="<?= $escape($basePath . '/register/public') ?>">Register here</a></p>
-                    <p class="login-text">Already have an account? <a href="<?= $escape($basePath . '/login') ?>">Log in</a></p>
+                    <p class="login-text">Already have an account? <a href="<?= htmlspecialchars($basePath . '/login', ENT_QUOTES, 'UTF-8') ?>">Sign In</a></p>
                 </div>
             </form>
         </div>
 
-        <div class="leaf-artwork" aria-hidden="true"><img src="<?= $escape($basePath . '/assets/images/registration-leaf.svg') ?>" alt="" class="registration-leaf-image" draggable="false"></div>
-        <aside class="registration-brand-panel"><div class="brand-content"><div class="brand-logo-row"><img src="<?= $escape($basePath . '/assets/images/ecolot-logo.png') ?>" alt="EcoLot LK" class="brand-logo"></div><h2>Welcome To<br><span class="brand-name">EcoLotLK</span></h2><p>Join EcoLot LK as a verified recycling company and help build a responsible E-Waste network.</p></div></aside>
+        <?php require __DIR__ . '/brand-panel.php'; ?>
     </section>
 </main>
 <script src="<?= $escape($basePath . '/assets/js/auth/register-recycler.js') ?>"></script>

@@ -78,6 +78,12 @@ at the web server; the app deliberately does not trust arbitrary forwarded heade
 
 ## Checks
 
+For release file selection, Staff migration ordering and the readiness
+diagnostic's test dependencies, see the
+[Staff installation and deployment guide](docs/staff-release-migrations-phase4n5.md).
+The five Staff guides are indexed in
+[Staff onboarding and administration](docs/admin-staff-requests-import.md).
+
 ```sh
 php tests/run.php
 php tests/otp-locking.php

@@ -7,8 +7,6 @@
     });
 
     const body = document.body;
-    const navToggle = document.querySelector("[data-nav-toggle]");
-    const navClose = document.querySelector("[data-nav-close]");
     const dialog = document.querySelector("[data-workspace-dialog]");
     const dialogForm = dialog?.querySelector("[data-dialog-form]");
     const dialogTitle = dialog?.querySelector("[data-dialog-title]");
@@ -56,11 +54,6 @@
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (character) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
     }[character]));
-
-    function setNavigation(open) {
-        body.classList.toggle("nav-open", open);
-        navToggle?.setAttribute("aria-expanded", String(open));
-    }
 
     function field(label, control) {
         return `<label class="dialog-field"><span>${label}</span>${control}</label>`;
@@ -112,8 +105,6 @@
         dialog.querySelector("input:not([readonly]), select, textarea, [data-dialog-close]")?.focus();
     }
 
-    navToggle?.addEventListener("click", () => setNavigation(!body.classList.contains("nav-open")));
-    navClose?.addEventListener("click", () => setNavigation(false));
 
     document.addEventListener("click", (event) => {
         const trigger = event.target.closest("[data-recycler-dialog]");
@@ -133,7 +124,6 @@
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") {
             if (dialog && !dialog.hidden) closeDialog();
-            else setNavigation(false);
             return;
         }
         if (event.key === "Tab" && dialog && !dialog.hidden) {

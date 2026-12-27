@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS `users` (
     `account_status` ENUM('PENDING', 'ACTIVE', 'SUSPENDED', 'DISABLED') NOT NULL DEFAULT 'PENDING',
     `mobile_verified_at` DATETIME NULL,
     `must_change_password` BOOLEAN NOT NULL DEFAULT FALSE,
+    `auth_version` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     `created_by_admin_user_id` BIGINT UNSIGNED NULL,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`user_id`),
@@ -957,6 +958,39 @@ PREPARE profile_statement FROM @profile_ddl;
 EXECUTE profile_statement;
 DEALLOCATE PREPARE profile_statement;
 
+-- Staff account request intake
+CREATE TABLE IF NOT EXISTS `staff_account_requests` (
+    `request_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `source_system` ENUM('GOOGLE_FORMS_CSV', 'NATIVE_WEB') NOT NULL DEFAULT 'GOOGLE_FORMS_CSV',
+    `source_response_key` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `submitted_at` DATETIME NOT NULL,
+    `full_name` VARCHAR(120) NOT NULL,
+    `email` VARCHAR(255) NOT NULL,
+    `mobile_number` VARCHAR(20) NOT NULL,
+    `requested_role` ENUM('MUNICIPAL_OFFICER', 'COLLECTOR') NOT NULL,
+    `organization_name` VARCHAR(180) NOT NULL,
+    `employee_reference` VARCHAR(120) NOT NULL,
+    `request_status` ENUM('PENDING', 'APPROVED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+    `reviewed_by_admin_user_id` BIGINT UNSIGNED NULL,
+    `reviewed_at` DATETIME NULL,
+    `review_note` VARCHAR(500) NULL,
+    `created_user_id` BIGINT UNSIGNED NULL,
+    `sms_delivery_status` ENUM('NOT_QUEUED', 'QUEUED', 'SENT', 'FAILED') NOT NULL DEFAULT 'NOT_QUEUED',
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`request_id`),
+    UNIQUE KEY `uq_staff_requests_source_response` (`source_response_key`),
+    KEY `idx_staff_requests_status_date` (`request_status`, `submitted_at`),
+    KEY `idx_staff_requests_role_status` (`requested_role`, `request_status`),
+    KEY `idx_staff_requests_mobile` (`mobile_number`),
+    CONSTRAINT `fk_staff_requests_review_admin`
+        FOREIGN KEY (`reviewed_by_admin_user_id`) REFERENCES `administrators` (`user_id`)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT `fk_staff_requests_created_user`
+        FOREIGN KEY (`created_user_id`) REFERENCES `users` (`user_id`)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DELIMITER $$
 
 DROP TRIGGER IF EXISTS `trg_administrators_role_bi`$$
@@ -1006,6 +1040,22 @@ FOR EACH ROW
 BEGIN
     IF (SELECT `role` FROM `users` WHERE `user_id` = NEW.`user_id`) <> 'RECYCLER' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Recycler profile requires a RECYCLER user';
+    END IF;
+END$$
+
+DROP TRIGGER IF EXISTS `trg_users_auth_version_bu`$$
+CREATE TRIGGER `trg_users_auth_version_bu`
+BEFORE UPDATE ON `users`
+FOR EACH ROW
+BEGIN
+    IF NEW.`account_status` <> OLD.`account_status`
+       OR NEW.`role` <> OLD.`role`
+       OR NEW.`must_change_password` <> OLD.`must_change_password`
+       OR BINARY NEW.`password_hash` <> BINARY OLD.`password_hash`
+       OR (OLD.`mobile_verified_at` IS NOT NULL AND NEW.`mobile_verified_at` IS NULL) THEN
+        SET NEW.`auth_version` = OLD.`auth_version` + 1;
+    ELSE
+        SET NEW.`auth_version` = OLD.`auth_version`;
     END IF;
 END$$
 
@@ -1489,6 +1539,145 @@ BEGIN
        ) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'An E-Lot can have only one winning bid';
     END IF;
+END$$
+
+-- Keep this trigger pair in sync with 20261201_recycler_bid_scope_compatibility.sql.
+DROP TRIGGER IF EXISTS trg_recycler_bid_coverage_bi$$
+CREATE TRIGGER trg_recycler_bid_coverage_bi BEFORE INSERT ON recycler_bids
+FOR EACH ROW FOLLOWS trg_recycler_bids_one_winner_bi
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM e_lots l
+    JOIN authorized_recyclers r ON r.user_id = NEW.recycler_user_id
+    JOIN recycler_licenses lic
+      ON lic.license_id = r.current_license_id AND lic.recycler_user_id = r.user_id
+    JOIN recycler_license_scopes s ON s.license_id = lic.license_id AND s.category_id = l.category_id
+    JOIN waste_categories c ON c.category_id = l.category_id AND c.category_status = 'ACTIVE'
+    JOIN recycler_authorized_activities a
+      ON a.recycler_user_id = r.user_id AND a.activity_type = s.activity_type AND a.activity_status = 'APPROVED'
+    WHERE l.e_lot_id = NEW.e_lot_id AND ((EXISTS (SELECT 1 FROM e_lot_items source WHERE source.e_lot_id = l.e_lot_id)
+            AND NOT EXISTS (
+                SELECT 1 FROM e_lot_items source
+                LEFT JOIN collection_record_items ci ON ci.record_item_id = source.record_item_id
+                LEFT JOIN request_items ri ON ri.request_item_id = ci.request_item_id
+                LEFT JOIN e_waste_items wi ON wi.waste_item_id = ri.waste_item_id
+                LEFT JOIN collection_records cr ON cr.collection_record_id = ci.collection_record_id
+                LEFT JOIN e_waste_requests req ON req.request_id = cr.request_id
+                LEFT JOIN schedule_collections sc ON sc.schedule_collection_id = cr.schedule_collection_id
+                WHERE source.e_lot_id = l.e_lot_id AND (
+                    ci.record_item_id IS NULL OR ri.request_item_id IS NULL OR wi.waste_item_id IS NULL
+                    OR cr.collection_record_id IS NULL OR req.request_id IS NULL OR sc.schedule_collection_id IS NULL
+                    OR ci.actual_risk_level IS NULL OR ci.actual_risk_level NOT IN ('LOW','MEDIUM','HIGH')
+                    OR ri.applied_risk_level IS NULL OR ri.applied_risk_level NOT IN ('LOW','MEDIUM','HIGH')
+                    OR wi.category_id <> l.category_id OR ri.request_id <> cr.request_id
+                    OR req.schedule_id <> sc.schedule_id OR sc.verification_status <> 'VERIFIED'
+                    OR sc.submitted_by_collector_user_id <> l.created_by_collector_user_id
+                    OR ci.actual_quantity < 1 OR ci.actual_quantity > ri.quantity
+                    OR ci.actual_weight_kg IS NULL OR ci.actual_weight_kg <= 0 OR ci.actual_condition IS NULL
+                    OR ci.item_result <> IF(ci.actual_quantity = ri.quantity, 'COLLECTED', 'PARTIAL')
+                )
+            )) AND EXISTS (
+            SELECT 1 FROM users u
+            JOIN authorized_recyclers r ON r.user_id = u.user_id
+            JOIN recycler_licenses lic ON lic.license_id = r.current_license_id AND lic.recycler_user_id = r.user_id
+            JOIN recycler_capabilities cap ON cap.recycler_user_id = r.user_id AND cap.category_id = l.category_id
+            WHERE u.user_id = NEW.recycler_user_id
+              AND u.role = 'RECYCLER' AND u.account_status = 'ACTIVE'
+              AND r.verification_status = 'VERIFIED'
+              AND lic.license_status = 'VALID' AND lic.expiry_date >= CURRENT_DATE
+              AND lic.reviewed_by_admin_user_id IS NOT NULL AND lic.reviewed_at IS NOT NULL
+              AND cap.capability_status = 'APPROVED'
+              AND (cap.can_handle_high_risk = 1 OR NOT (EXISTS (
+            SELECT 1 FROM e_lot_items source
+            JOIN collection_record_items ci ON ci.record_item_id = source.record_item_id
+            JOIN request_items ri ON ri.request_item_id = ci.request_item_id
+            WHERE source.e_lot_id = l.e_lot_id
+              AND (ri.applied_risk_level = 'HIGH' OR ci.actual_risk_level = 'HIGH')
+        )))
+        ))
+      AND s.scope_status = 'VERIFIED'
+      AND BINARY s.license_number = BINARY lic.license_number
+      AND s.expiry_date = lic.expiry_date
+      AND BINARY s.document_path = BINARY lic.document_path
+      AND (s.covers_high_risk = 1 OR NOT (EXISTS (
+            SELECT 1 FROM e_lot_items source
+            JOIN collection_record_items ci ON ci.record_item_id = source.record_item_id
+            JOIN request_items ri ON ri.request_item_id = ci.request_item_id
+            WHERE source.e_lot_id = l.e_lot_id
+              AND (ri.applied_risk_level = 'HIGH' OR ci.actual_risk_level = 'HIGH')
+        )))
+  ) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Current verified licence scope is required for bidding';
+  END IF;
+END$$
+
+DROP TRIGGER IF EXISTS trg_recycler_bid_coverage_bu$$
+CREATE TRIGGER trg_recycler_bid_coverage_bu BEFORE UPDATE ON recycler_bids
+FOR EACH ROW FOLLOWS trg_recycler_bids_rules_bu
+BEGIN
+  IF NEW.bid_amount <> OLD.bid_amount AND NOT EXISTS (
+    SELECT 1 FROM e_lots l
+    JOIN authorized_recyclers r ON r.user_id = NEW.recycler_user_id
+    JOIN recycler_licenses lic
+      ON lic.license_id = r.current_license_id AND lic.recycler_user_id = r.user_id
+    JOIN recycler_license_scopes s ON s.license_id = lic.license_id AND s.category_id = l.category_id
+    JOIN waste_categories c ON c.category_id = l.category_id AND c.category_status = 'ACTIVE'
+    JOIN recycler_authorized_activities a
+      ON a.recycler_user_id = r.user_id AND a.activity_type = s.activity_type AND a.activity_status = 'APPROVED'
+    WHERE l.e_lot_id = NEW.e_lot_id AND ((EXISTS (SELECT 1 FROM e_lot_items source WHERE source.e_lot_id = l.e_lot_id)
+            AND NOT EXISTS (
+                SELECT 1 FROM e_lot_items source
+                LEFT JOIN collection_record_items ci ON ci.record_item_id = source.record_item_id
+                LEFT JOIN request_items ri ON ri.request_item_id = ci.request_item_id
+                LEFT JOIN e_waste_items wi ON wi.waste_item_id = ri.waste_item_id
+                LEFT JOIN collection_records cr ON cr.collection_record_id = ci.collection_record_id
+                LEFT JOIN e_waste_requests req ON req.request_id = cr.request_id
+                LEFT JOIN schedule_collections sc ON sc.schedule_collection_id = cr.schedule_collection_id
+                WHERE source.e_lot_id = l.e_lot_id AND (
+                    ci.record_item_id IS NULL OR ri.request_item_id IS NULL OR wi.waste_item_id IS NULL
+                    OR cr.collection_record_id IS NULL OR req.request_id IS NULL OR sc.schedule_collection_id IS NULL
+                    OR ci.actual_risk_level IS NULL OR ci.actual_risk_level NOT IN ('LOW','MEDIUM','HIGH')
+                    OR ri.applied_risk_level IS NULL OR ri.applied_risk_level NOT IN ('LOW','MEDIUM','HIGH')
+                    OR wi.category_id <> l.category_id OR ri.request_id <> cr.request_id
+                    OR req.schedule_id <> sc.schedule_id OR sc.verification_status <> 'VERIFIED'
+                    OR sc.submitted_by_collector_user_id <> l.created_by_collector_user_id
+                    OR ci.actual_quantity < 1 OR ci.actual_quantity > ri.quantity
+                    OR ci.actual_weight_kg IS NULL OR ci.actual_weight_kg <= 0 OR ci.actual_condition IS NULL
+                    OR ci.item_result <> IF(ci.actual_quantity = ri.quantity, 'COLLECTED', 'PARTIAL')
+                )
+            )) AND EXISTS (
+            SELECT 1 FROM users u
+            JOIN authorized_recyclers r ON r.user_id = u.user_id
+            JOIN recycler_licenses lic ON lic.license_id = r.current_license_id AND lic.recycler_user_id = r.user_id
+            JOIN recycler_capabilities cap ON cap.recycler_user_id = r.user_id AND cap.category_id = l.category_id
+            WHERE u.user_id = NEW.recycler_user_id
+              AND u.role = 'RECYCLER' AND u.account_status = 'ACTIVE'
+              AND r.verification_status = 'VERIFIED'
+              AND lic.license_status = 'VALID' AND lic.expiry_date >= CURRENT_DATE
+              AND lic.reviewed_by_admin_user_id IS NOT NULL AND lic.reviewed_at IS NOT NULL
+              AND cap.capability_status = 'APPROVED'
+              AND (cap.can_handle_high_risk = 1 OR NOT (EXISTS (
+            SELECT 1 FROM e_lot_items source
+            JOIN collection_record_items ci ON ci.record_item_id = source.record_item_id
+            JOIN request_items ri ON ri.request_item_id = ci.request_item_id
+            WHERE source.e_lot_id = l.e_lot_id
+              AND (ri.applied_risk_level = 'HIGH' OR ci.actual_risk_level = 'HIGH')
+        )))
+        ))
+      AND s.scope_status = 'VERIFIED'
+      AND BINARY s.license_number = BINARY lic.license_number
+      AND s.expiry_date = lic.expiry_date
+      AND BINARY s.document_path = BINARY lic.document_path
+      AND (s.covers_high_risk = 1 OR NOT (EXISTS (
+            SELECT 1 FROM e_lot_items source
+            JOIN collection_record_items ci ON ci.record_item_id = source.record_item_id
+            JOIN request_items ri ON ri.request_item_id = ci.request_item_id
+            WHERE source.e_lot_id = l.e_lot_id
+              AND (ri.applied_risk_level = 'HIGH' OR ci.actual_risk_level = 'HIGH')
+        )))
+  ) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Current verified licence scope is required for bidding';
+  END IF;
 END$$
 
 DROP TRIGGER IF EXISTS `trg_handover_winning_bid_bi`$$

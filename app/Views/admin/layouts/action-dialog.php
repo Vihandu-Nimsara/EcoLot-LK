@@ -12,8 +12,7 @@
             <div class="workspace-dialog-fields" data-dialog-fields></div>
             <p class="dialog-notice" role="status" tabindex="-1" data-dialog-notice hidden></p>
             <div class="workspace-dialog-actions">
-                <button class="action-btn secondary-btn-style" type="button" data-dialog-close>Cancel</button>
-                <button class="action-btn approve-btn" type="submit" data-dialog-confirm>Continue</button>
+                <button class="action-btn workspace-neutral-action" type="submit" data-dialog-confirm>Close</button>
             </div>
         </form>
     </section>

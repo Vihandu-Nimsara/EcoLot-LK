@@ -68,3 +68,38 @@
 }
 
 @media(max-width:700px) { .admin-app .recycler-details-page .permission-review form { grid-template-columns: minmax(0,1fr); } }
+
+.admin-app .recycler-details-page .staff-summary-card.review-metric strong { font-size: 1.1rem; }
+.recycler-details-page .staff-summary-card small { display: block; margin-top: 6px; color: var(--admin-muted); }
+.admin-app .recycler-details-page .review-links {
+    align-items: center;
+    padding: 16px;
+    border-radius: 12px;
+    margin-top: 16px;
+    background: #fff4db;
+}
+.recycler-details-page a:not(.action-btn,.header-action-btn) { color: var(--admin-green-800); }
+.admin-app .page-content .recycler-details-page .workspace-tabs, .recycler-details-page #requests { margin-top: 24px; }
+.recycler-details-page [id] { scroll-margin-top: 96px; }
+.recycler-details-page .details-card:target { border-color: var(--admin-green-600); }
+.recycler-details-page .scope-record .details-grid { margin-top: 16px; }
+.recycler-details-page .scope-record form { margin-top: 16px; }
+@media(max-width: 700px) {
+    .admin-app .recycler-details-page .staff-summary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+    .admin-app .recycler-details-page .staff-summary-card { padding: 12px; min-height: 0; align-items: start; }
+    .admin-app .recycler-details-page .staff-summary-card.review-metric strong { font-size: .95rem; }
+    .admin-app .recycler-details-page .report-table { display: block; }
+    .admin-app .page-content .recycler-details-page .workspace-tabs a { padding: 8px; font-size: .8125rem; }
+}
+
+.recycler-details-page #permissions .request-description { margin: 6px 0; }
+.recycler-details-page #permissions td a { font-weight: 600; }
+.recycler-details-page #capability-changes article:is(:target, :focus-visible) {
+    outline: 2px solid var(--admin-green-600);
+    outline-offset: 4px;
+    border-radius: 8px;
+}
+@media (min-width: 1001px) and (max-width: 1250px) {
+    .recycler-details-page #permissions .report-table { table-layout: fixed; }
+    .recycler-details-page #permissions :is(th, td) { padding-inline: 8px; white-space: normal; }
+}

@@ -75,10 +75,51 @@ final class AuthorizedRecycler extends Model
         )->fetchAll();
     }
 
-    public function verificationList(): array
+    public const VERIFICATION_STATES = ['PENDING', 'VERIFIED', 'REJECTED', 'SUSPENDED'];
+
+    public function verificationList(array $input): array
     {
-    return $this->query(
-        "SELECT
+        $status = is_string($input['status'] ?? null) ? strtoupper($input['status']) : '';
+        $status = in_array($status, self::VERIFICATION_STATES, true) ? $status : '';
+        $q = AdminDirectoryPage::searchTerm($input['q'] ?? null);
+        $from = " FROM authorized_recyclers r
+        JOIN users u
+            ON u.user_id = r.user_id
+        LEFT JOIN recycler_licenses l
+            ON l.recycler_user_id = r.user_id AND l.license_id = CASE
+            WHEN r.verification_status IN ('PENDING','REJECTED') THEN (
+                SELECT l2.license_id
+                FROM recycler_licenses l2
+                WHERE l2.recycler_user_id = r.user_id
+                ORDER BY l2.submitted_at DESC, l2.license_id DESC
+                LIMIT 1
+            ) ELSE r.current_license_id END";
+        $expired = "r.verification_status IN ('VERIFIED','SUSPENDED') AND
+            (l.license_status='EXPIRED' OR l.expiry_date < CURRENT_DATE)";
+        $summary = $this->query("SELECT COUNT(*) AS total,
+            COUNT(CASE WHEN r.verification_status='PENDING' THEN 1 END) AS pending,
+            COUNT(CASE WHEN r.verification_status='VERIFIED' THEN 1 END) AS verified,
+            COUNT(CASE WHEN $expired THEN 1 END) AS expired" . $from)->fetch();
+        $params = [];
+        $where = ' WHERE 1';
+        $expiry = ($input['expiry'] ?? '') === 'expired' ? 'expired' : '';
+        if ($expiry) {
+            $where .= " AND ($expired)";
+        }
+        if ($status !== '') {
+            $where .= ' AND r.verification_status = ?';
+            $params[] = $status;
+        }
+        if ($q !== '') {
+            $where .= " AND (r.company_name LIKE ? ESCAPE '!' OR u.full_name LIKE ? ESCAPE '!'
+                OR l.license_number LIKE ? ESCAPE '!')";
+            array_push($params, ...array_fill(0, 3, AdminDirectoryPage::pattern($q)));
+        }
+        $total = (int) $this->query('SELECT COUNT(*)' . $from . $where, $params)->fetchColumn();
+        $page = AdminDirectoryPage::window($total, $input['page'] ?? 1);
+        $offset = ($page['page'] - 1) * AdminDirectoryPage::SIZE;
+        $limit = AdminDirectoryPage::SIZE;
+        $rows = $this->query("SELECT
             r.user_id AS recycler_id,
             r.company_name,
             r.business_address,
@@ -89,20 +130,49 @@ final class AuthorizedRecycler extends Model
             u.email,
             u.mobile_number AS phone,
             l.license_number AS license_no,
-            l.expiry_date AS license_expiry
-        FROM authorized_recyclers r
-        JOIN users u
-            ON u.user_id = r.user_id
-        LEFT JOIN recycler_licenses l
-            ON l.license_id = (
-                SELECT l2.license_id
-                FROM recycler_licenses l2
-                WHERE l2.recycler_user_id = r.user_id
-                ORDER BY l2.submitted_at DESC, l2.license_id DESC
-                LIMIT 1
-            )
-        ORDER BY r.submitted_at DESC"
-    )->fetchAll();
+            l.expiry_date AS license_expiry, l.license_status, u.account_status,
+            l.reviewed_at IS NOT NULL AND l.reviewed_by_admin_user_id IS NOT NULL AS approval_recorded,
+            l.expiry_date < CURRENT_DATE AS past_expiry,
+            (SELECT COUNT(*) FROM recycler_capability_change_requests c
+                WHERE c.recycler_user_id=r.user_id AND c.request_status='PENDING') AS changes,
+            (SELECT COUNT(*) FROM recycler_license_update_requests q
+                WHERE q.recycler_user_id=r.user_id AND q.request_status='PENDING') AS renewals,
+            EXISTS(SELECT 1 FROM recycler_license_update_requests q
+                WHERE q.recycler_user_id=r.user_id AND q.current_license_id=l.license_id
+                AND q.request_status='APPROVED') AS replacement,
+            (SELECT COUNT(*) FROM recycler_license_scopes s
+                WHERE s.license_id=l.license_id AND s.scope_status='PENDING') AS proposals" . $from . $where
+            . " ORDER BY r.submitted_at DESC, r.user_id DESC LIMIT $limit OFFSET $offset", $params)->fetchAll();
+        $renewals = new RecyclerLicenseRenewalService($this->db);
+        foreach ($rows as &$row) {
+            $id = (int)$row['recycler_id'];
+            $row['scope_review'] = $row['replacement'] && $renewals->canReviewScope($id)
+                && ($row['proposals'] || $this->missingReplacementScope($id));
+        }
+        unset($row);
+        return $page + compact('rows', 'summary') + ['filters' => compact('q', 'status', 'expiry')];
+    }
+
+    private function missingReplacementScope(int $id): bool
+    {
+        $review = new RecyclerLicenseReviewService($this->db);
+        try {
+            foreach ($this->capabilitiesForRecycler($id) as $row) {
+                if ($row['capability_status'] === 'APPROVED') {
+                    $review->requireScope($id, (int)$row['category_id'], null, (int)$row['can_handle_high_risk'], true);
+                }
+            }
+            foreach ((new RecyclerAuthorizedActivity($this->db))->forRecycler($id) as $row) {
+                if ($row['activity_status'] === 'APPROVED') {
+                    $review->requireScope($id, null, $row['activity_type'], null, true);
+                }
+            }
+        } catch (PDOException $error) {
+            throw $error;
+        } catch (RuntimeException $error) {
+            return true;
+        }
+        return false;
     }
 
     public function verificationDetails(int $recyclerId): ?array

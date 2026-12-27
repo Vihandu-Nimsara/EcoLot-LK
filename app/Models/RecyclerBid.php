@@ -20,8 +20,9 @@ final class RecyclerBid extends Model
 
     public function listForRecycler(int $recyclerUserId): array
     {
-        return $this->query("SELECT b.bid_id, b.bid_amount, b.bid_status, b.submitted_at,
-            l.e_lot_id, l.lot_code, l.title, l.bidding_close_at, c.category_name,
+        $rows = $this->query("SELECT b.bid_id, b.bid_amount, b.bid_status, b.submitted_at,
+            l.e_lot_id, l.lot_code, l.title, l.bidding_close_at, c.category_name, l.category_id,
+            (" . ELotSourceRisk::highSql() . ") AS scope_high_risk,
             (b.bid_status = 'SUBMITTED' AND (" . ELot::eligibilitySql() . ")) AS can_revise,
             (b.bid_status = 'SUBMITTED' AND l.lot_status = 'OPEN_FOR_BIDDING'
                 AND CURRENT_TIMESTAMP < l.bidding_close_at) AS can_withdraw,
@@ -29,6 +30,7 @@ final class RecyclerBid extends Model
             FROM recycler_bids b JOIN e_lots l ON l.e_lot_id = b.e_lot_id
             JOIN waste_categories c ON c.category_id = l.category_id
             WHERE b.recycler_user_id = :owner ORDER BY b.submitted_at DESC, b.bid_id DESC", ELot::eligibilityParameters($recyclerUserId) + ['owner' => $recyclerUserId])->fetchAll();
+        return ELotRecyclerAuthorization::checkRows($this->db, $recyclerUserId, $rows, 'can_revise');
     }
 
     public function listWinningForRecycler(int $recyclerUserId): array

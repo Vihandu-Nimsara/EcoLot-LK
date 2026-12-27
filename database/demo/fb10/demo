@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+unset NOTIFY_LK_USER_ID NOTIFY_LK_API_KEY NOTIFY_LK_SENDER_ID
+project=ecolot-fb10${FB10_SUFFIX:-}
+[[ $project =~ ^ecolot-fb10(-[a-z0-9]+)?$ ]] || exit 2
+state=${XDG_STATE_HOME:-$HOME/.local/state}/$project
+mkdir -p -m 700 "$state"
+if [[ ! -s "$state/key" ]]; then (umask 077; set -C; openssl rand -base64 32 >"$state/key"); fi
+export FB10_KEY=$(cat "$state/key")
+dc(){ docker compose --env-file /dev/null -p "$project" -f docker-compose.yml -f database/demo/fb10/compose.yaml "$@"; }
+case "${1:-}" in
+  start) dc up -d --wait ;;
+  stop) dc stop ;;
+  status) dc ps ;;
+  seed|check|activation) dc exec -T -u www-data web php database/demo/fb10/seed.php "$1" ;;
+  *) echo 'Use start, seed, check, activation, status or stop'; exit 2 ;;
+esac

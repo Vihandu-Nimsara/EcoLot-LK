@@ -1,5 +1,6 @@
 
 <?php
+
 $escape = static fn ($value): string =>
     htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 
@@ -73,6 +74,10 @@ if (empty($validLicenseExpiry)) {
     }
 }
 
+if (($handoverCounts['UNRECORDED'] ?? 0) > 0) {
+    $alerts[] = $handoverCounts['UNRECORDED'] . ' awarded E-Lot(s) have no recorded handover. Contact the Municipal Officer.';
+}
+
 if ($awaitingCount > 0) {
     $alerts[] = $awaitingCount .
         ' awarded E-Lot(s) are awaiting handover.';
@@ -129,6 +134,7 @@ if ($awaitingCount > 0) {
                 <div class="stat-info">
                     <span><?= $escape($label) ?></span>
                     <h2><?= (int) $count ?></h2>
+                    <?php if ($label === 'Submitted Bids'): ?><small>Currently awaiting a decision</small><?php endif; ?>
                 </div>
 
                 <span class="stat-card-arrow" aria-hidden="true">
@@ -149,11 +155,11 @@ if ($awaitingCount > 0) {
 
             <div class="dashboard-panel-header">
                 <div>
-                    <h2><span class="section-icon section-icon-shield" aria-hidden="true">🛡️</span>Compliance Overview</h2>
-                    <p>Your authorization and compliance status.</p>
+                    <h2>Compliance Overview</h2>
+                    <p>Registration status and current licence information.</p>
                 </div>
 
-                <span class="status <?= $statusClass($verificationStatus) ?>">
+                <span class="status <?= $statusClass($verificationStatus) ?>">Registration:
                     <?= $escape(
                         ucfirst(
                             strtolower($verificationStatus ?: 'Unknown')
@@ -163,9 +169,9 @@ if ($awaitingCount > 0) {
             </div>
 
             <div class="compliance-row">
-                <span><span class="compliance-symbol" aria-hidden="true">📄</span> CEA Licence</span>
+                <span>CEA Licence</span>
 
-                <strong>
+                <strong class="<?= $validLicenseExpiry ? '' : 'status warning' ?>">
                     <?= $validLicenseExpiry
                         ? 'Valid until ' . $escape($validLicenseExpiry)
                         : 'No current valid licence' ?>
@@ -173,7 +179,7 @@ if ($awaitingCount > 0) {
             </div>
 
             <div class="compliance-row">
-                <span><span class="compliance-symbol" aria-hidden="true">📚</span> Handling Capabilities</span>
+                <span>Handling Capabilities</span>
 
                 <strong>
                     <?= $approvedCapabilities ?> Approved
@@ -181,7 +187,7 @@ if ($awaitingCount > 0) {
             </div>
 
             <div class="compliance-row">
-                <span><span class="compliance-symbol" aria-hidden="true">⚙️</span> Authorized Activities</span>
+                <span>Authorized Activities</span>
 
                 <strong>
                     <?= $approvedActivities ?> Approved
@@ -203,7 +209,7 @@ if ($awaitingCount > 0) {
 
             <div class="dashboard-panel-header">
                 <div>
-                    <h2><span class="section-icon section-icon-bell" aria-hidden="true">🔔</span>Alerts &amp; Updates</h2>
+                    <h2>Alerts &amp; Updates</h2>
                     <p>Items that may need your attention.</p>
                 </div>
             </div>
@@ -247,7 +253,7 @@ if ($awaitingCount > 0) {
 
                 <div class="section-header">
                     <div>
-                        <h2><span class="section-icon section-icon-activity" aria-hidden="true">📋</span>Recent Bids</h2>
+                        <h2>Recent Bids</h2>
 
                         <p>
                             Your five most recently submitted bid records.
@@ -287,9 +293,11 @@ if ($awaitingCount > 0) {
                                         (string) ($bid['bid_status'] ?? '')
                                     );
 
-                                    $bidStatusLabel = ucfirst(
-                                        strtolower($bidStatus)
-                                    );
+                                    $bidStatusLabel = match ($bidStatus) {
+                                        'WINNING' => 'Won',
+                                        'REJECTED' => 'Lost',
+                                        default => ucfirst(strtolower($bidStatus)),
+                                    };
                                     ?>
 
                                     <tr>
@@ -342,7 +350,7 @@ if ($awaitingCount > 0) {
 
                 <div class="section-header">
                     <div>
-                        <h2><span class="section-icon section-icon-trophy" aria-hidden="true">🏆</span>Recent Awards</h2>
+                        <h2>Recent Awards</h2>
 
                         <p>
                             Your latest awarded E-Lots
@@ -453,62 +461,4 @@ if ($awaitingCount > 0) {
         </section>
 
     </div>
-
-    <!-- 6. Dashboard Quick Actions -->
-    <section class="dashboard-quick-actions">
-
-        <div class="quick-actions-header">
-            <div>
-                <h2><span class="section-icon section-icon-bolt" aria-hidden="true">⚡</span>Quick Actions</h2>
-                <p>
-                    Quickly access your recycling operations.
-                </p>
-            </div>
-        </div>
-
-        <div class="quick-actions-grid">
-
-            <a
-                href="<?= $escape($basePath) ?>/recycler/eligible-e-lots"
-                class="quick-action-link quick-action-eligible"
-            >
-                <span class="quick-action-icon" aria-hidden="true">
-                    ♻️
-                </span>
-                <span>Find Eligible E-Lots</span>
-            </a>
-
-            <a
-                href="<?= $escape($basePath) ?>/recycler/my-bids"
-                class="quick-action-link quick-action-bids"
-            >
-                <span class="quick-action-icon" aria-hidden="true">
-                    ⚒️
-                </span>
-                <span>View My Bids</span>
-            </a>
-
-            <a
-                href="<?= $escape($basePath) ?>/recycler/awarded-e-lots"
-                class="quick-action-link quick-action-awards"
-            >
-                <span class="quick-action-icon" aria-hidden="true">
-                    🏆
-                </span>
-                <span>My Awards</span>
-            </a>
-
-            <a
-                href="<?= $escape($basePath) ?>/recycler/profile"
-                class="quick-action-link quick-action-profile"
-            >
-                <span class="quick-action-icon" aria-hidden="true">
-                    👤
-                </span>
-                <span>My Profile</span>
-            </a>
-
-        </div>
-
-    </section>
 </section>

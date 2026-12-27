@@ -26,12 +26,16 @@ $themeVersion = Asset::version('css/admin/theme.css');
     <?php if ($pageStyle !== null): ?>
         <link
             rel="stylesheet"
-            href="<?= $assetBase ?>/css/<?= htmlspecialchars($pageStyle, ENT_QUOTES, 'UTF-8') ?>"
+            href="<?= $assetBase ?>/css/<?= htmlspecialchars($pageStyle, ENT_QUOTES, 'UTF-8') ?>?v=<?= Asset::version('css/' . $pageStyle) ?>"
         >
     <?php endif; ?>
 
     <link rel="stylesheet" href="<?= $assetBase ?>/css/typography.css">
     <link rel="stylesheet" href="<?= $assetBase ?>/css/admin/theme.css?v=<?= $themeVersion ?>">
+    <link rel="stylesheet" href="<?= $assetBase ?>/css/workspace.css?v=<?= Asset::version('css/workspace.css') ?>">
+    <?php if (($currentPage ?? '') === 'reports'): ?>
+        <link rel="stylesheet" href="<?= $assetBase ?>/css/reports.css?v=<?= Asset::version('css/reports.css') ?>">
+    <?php endif; ?>
 </head>
 
 <body class="admin-app">
@@ -41,7 +45,8 @@ $themeVersion = Asset::version('css/admin/theme.css');
     require dirname(__DIR__, 2) . '/components/workspace-body.php';
     ?>
     <?php include __DIR__ . '/action-dialog.php'; ?>
-    <script src="<?= $assetBase ?>/js/admin/frontend-demo.js"></script>
+    <script src="<?= $assetBase ?>/js/workspace-navigation.js?v=<?= Asset::version('js/workspace-navigation.js') ?>"></script>
+    <script src="<?= $assetBase ?>/js/admin/frontend-demo.js?v=<?= Asset::version('js/admin/frontend-demo.js') ?>"></script>
 </body>
 
 </html>
